@@ -1,0 +1,94 @@
+# Boîte à histoires — extension de Pégase
+
+Écrire des **histoires illustrées, lues et sonorisées** dans [Pégase](https://github.com/PoongalOO/pegaselab), puis les
+faire lire dans le lecteur de Pégase et dans PégaseLab, avec ou sans réseau. Une histoire est un petit livre : une
+couverture, des pages, une page de fin. Chaque page assemble du texte, des images, des sons et des vidéos, et peut être
+lue à voix haute.
+
+L'interface reprend celle de l'éditeur de l'ExpressLab (bandeau, menu de création à gauche avec les pages, partie de
+droite), sans modes de validation ni QR codes : on passe de page en page.
+
+## Contenu d'une histoire
+
+- **Couverture**, qui est la page d'accueil : image, titre, sous-titre, résumé, âge conseillé, crédits et bouton
+  « Commencer la lecture » (« Reprendre à la page n » quand la lecture a été interrompue sur l'appareil).
+- **Crédits** : auteurs du texte, illustrateurs, voix, éditeur et collection. Ils figurent sur la couverture et sur la
+  page de fin.
+- **Pages** : blocs **Texte** (paragraphes, **gras** et *italique*), **Image** (texte alternatif, légende), **Son** et
+  **Vidéo** (titre, transcription). Deux mises en page : blocs les uns sous les autres, ou première image en pleine page
+  et texte en bandeau. Chaque page peut avoir une **narration** (son et texte lu) et un titre pour le sommaire.
+- **Page de fin** : « Fin », les crédits, « Relire depuis le début ».
+
+## Lecture
+
+- Boutons **Précédent** et **Suite**, flèches du clavier ou glissement du doigt. Le **sommaire** s'ouvre par un bouton,
+  ou par la barre d'actions de l'hôte (Pégase 1.61.0) qui affiche aussi « Couverture » et le rang de la page (« 3/12 »).
+- **Transition entre les pages**, pour toute l'histoire ou pour une page :
+  - un son joué avant la page : page qui tourne, carillon ou clochette, synthétisés dans le navigateur (aucun fichier,
+    aucun droit à céder), ou un son déposé par l'auteur ;
+  - un effet visuel à l'entrée de la page : page qui tourne, fondu ou glissement. Il n'est pas joué si l'appareil demande
+    de réduire les animations.
+- **Narration** lancée seule à l'ouverture de la page, ou par le bouton « Écouter la page ». En **lecture enchaînée**, la
+  page suivante s'ouvre à la fin de la narration.
+- Thèmes de l'ExpressLab (Ardoise, Lagon, Corail, Forêt, Minuit, Lavande, Éditorial, Pop) et trois tailles de texte.
+
+## Sons : conversion en AAC
+
+À chaque son déposé, l'éditeur affiche son format, son poids et sa durée, puis le **poids obtenu en AAC (.m4a)** pour
+deux réglages :
+
+| Réglage | Débit | Pour |
+|---|---|---|
+| Voix | 64 kb/s, mono | narration, dialogues |
+| Musique | 128 kb/s, stéréo | musique, ambiances |
+
+La conversion se fait dans le navigateur de l'auteur, avec WebCodecs et un assemblage M4A écrit pour l'extension. Le son
+n'est envoyé à aucun service. Une fois la conversion faite, l'éditeur montre le poids réel et l'écart, et l'auteur peut
+écouter le résultat avant de choisir le fichier à déposer. Si le fichier converti est plus lourd, l'éditeur conseille de
+garder l'original.
+
+L'encodeur AAC dépend du navigateur. Il est présent dans Chrome et Edge sous Windows et macOS, et dans Safari. Il manque
+dans Firefox et dans Chrome sous Linux. Sans lui, l'éditeur l'explique et propose de déposer le fichier d'origine, si
+Pégase accepte son format (M4A, MP3, WAV ou WebM, 15 Mo au plus).
+
+## Pages
+
+- **Mes histoires** (carte « Boîte à histoires ») : vue en cartes avec la couverture en vignette, ou vue liste ;
+  recherche par titre, code ou nom ; nouvelle histoire, aperçu, copie, suppression.
+- **Éditeur** : Couverture, Crédits, Interface, Lecture et transitions, Aperçu, Publication, Résultats, puis les pages.
+  Le bouton + ajoute une page, et on glisse-dépose les pages pour changer leur ordre. L'enregistrement est automatique.
+- **Publication** : il faut d'abord cocher « Je détiens les droits ». Des conseils d'accessibilité s'affichent (textes
+  alternatifs, transcriptions), mais ils n'empêchent pas de publier. L'image de couverture sert de vignette dans
+  PégaseLab. On peut aussi intégrer l'histoire dans un site (SPIP, WordPress, Moodle, iframe), la dépublier ou la
+  désinstaller des mobiles.
+- **Résultats** : compteurs anonymes, sans nom ni pseudo :
+  - lectures commencées ;
+  - histoires lues jusqu'au bout ;
+  - page où les lecteurs s'arrêtent le plus souvent.
+
+  L'aperçu de l'éditeur n'est pas compté.
+
+## Exigences
+
+- Pégase 1.55.0 ou plus récent. Fonctions facultatives : avec Pégase 1.60.0, la page atteinte est gardée sur l'appareil
+  pour reprendre la lecture ; avec Pégase 1.61.0, le lecteur utilise la barre d'actions de l'hôte.
+- Permissions : `projets:lire`, `projets:creer`, `projets:modifier`, `projets:supprimer`, `fichiers:deposer`,
+  `fichiers:medias`, `parcours:publier`, `stockage:prive` ; `resultats:lire` (facultative) pour les compteurs.
+
+## Développement
+
+```sh
+npm ci
+npm test            # TypeScript, construction (validation du manifeste, archive .pegext reproductible), tests
+npm run valider     # construction et validation seulement
+CHROMIUM=/chemin/vers/chrome npm run test:navigateur   # essais dans Chromium (faux Core)
+```
+
+Les tests de l'assembleur M4A font lire le fichier produit par `ffprobe`, quand il est installé.
+
+Publier une version : changez `version` dans le manifeste et dans `package.json`, commitez, puis poussez l'étiquette
+`vX.Y.Z`. Le workflow **Publication** construit l'archive et son empreinte SHA-256, puis crée la release.
+
+## Licence
+
+MIT, voir [LICENSE](LICENSE).

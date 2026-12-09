@@ -1,0 +1,119 @@
+{
+  "$schema": "urn:pegase:schema:pegase-extension:1",
+  "manifeste": 1,
+  "id": "poongaloo/boite-a-histoires",
+  "nom": "Boîte à histoires",
+  "description": "Écrire des histoires en pages illustrées et sonorisées (texte, image, son, vidéo) : couverture et crédits, narration de chaque page, transition sonore ou visuelle entre les pages, sons convertis en AAC pour alléger l'histoire. Lues dans le lecteur de Pégase et dans PégaseLab, même sans réseau.",
+  "version": "0.1.0",
+  "auteurs": [
+    {
+      "nom": "PoongalOO",
+      "url": "https://github.com/PoongalOO"
+    }
+  ],
+  "licence": "MIT",
+  "compatibilite": {
+    "pegase": ">=1.55.0 <2.0.0",
+    "api": "1"
+  },
+  "dependances": {},
+  "permissions": [
+    {
+      "id": "projets:lire",
+      "justification": "Lister les histoires de la personne connectée."
+    },
+    {
+      "id": "projets:creer",
+      "justification": "Créer une histoire, vide ou par copie d'une autre."
+    },
+    {
+      "id": "projets:modifier",
+      "justification": "Enregistrer la couverture, les crédits, les pages et les réglages d'une histoire."
+    },
+    {
+      "id": "projets:supprimer",
+      "justification": "Supprimer une histoire, après confirmation de la personne."
+    },
+    {
+      "id": "fichiers:deposer",
+      "justification": "Déposer l'image de couverture et les images des pages."
+    },
+    {
+      "id": "fichiers:medias",
+      "justification": "Déposer les sons (narration, sons des pages, son de transition) et les vidéos des pages, convertis en AAC si la personne le choisit."
+    },
+    {
+      "id": "parcours:publier",
+      "justification": "Publier l'histoire pour la lire dans le lecteur de Pégase et dans PégaseLab, avec la couverture comme vignette."
+    },
+    {
+      "id": "stockage:prive",
+      "justification": "Garder les préférences d'affichage de chaque personne (vue en cartes ou en liste)."
+    },
+    {
+      "id": "resultats:lire",
+      "facultative": true,
+      "justification": "Montrer à l'auteur des compteurs anonymes : lectures commencées, histoires lues jusqu'au bout, page où les lecteurs s'arrêtent le plus."
+    }
+  ],
+  "points_entree": {
+    "pages": [
+      {
+        "id": "histoires",
+        "titre": "Mes histoires",
+        "fichier": "interface/histoires.html",
+        "acces": "valide"
+      },
+      {
+        "id": "edition",
+        "titre": "Édition d'une histoire",
+        "fichier": "interface/edition.html",
+        "acces": "valide",
+        "parametre": true
+      }
+    ],
+    "cartes": [
+      {
+        "page": "histoires",
+        "titre": "Boîte à histoires",
+        "description": "Écrivez une histoire en pages illustrées et sonorisées, avec sa couverture et ses crédits, et faites-la lire sur téléphone, en classe ou à la maison.",
+        "icone": "bi-book",
+        "acces": "valide"
+      }
+    ],
+    "joueur": {
+      "fichier": "joueur/index.html"
+    }
+  },
+  "capacites": {
+    "interface": true,
+    "serveur": false
+  },
+  "stockage": {
+    "version": 1,
+    "collections": [
+      {
+        "nom": "preferences",
+        "portee": "utilisateur",
+        "documents_max": 5
+      }
+    ],
+    "quota_mo": 5,
+    "retention_jours": 365
+  },
+  "distribution": {
+    "depot": "https://github.com/PoongalOO/pegaselab-extension-boite-a-histoires",
+    "support": "https://github.com/PoongalOO/pegaselab-extension-boite-a-histoires/issues",
+    "categories": [
+      "espace-de-creation"
+    ],
+    "tarif": "gratuit",
+    "mots_cles": [
+      "histoire",
+      "album",
+      "lecture",
+      "conte",
+      "narration"
+    ]
+  }
+}

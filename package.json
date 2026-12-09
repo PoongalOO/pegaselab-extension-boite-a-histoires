@@ -1,0 +1,22 @@
+{
+  "name": "pegaselab-extension-boite-a-histoires",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Boîte à histoires : extension de Pégase pour écrire des histoires en pages illustrées et sonorisées (texte, image, son, vidéo), lues sur téléphone, en classe ou à la maison, même sans réseau",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "valider": "node scripts/construire.mjs --valider",
+    "construire": "node scripts/construire.mjs",
+    "test": "tsc -p tsconfig.json --noUnusedLocals && node scripts/construire.mjs && node --test tests/*.test.mjs",
+    "verifier": "tsc -p tsconfig.json --noUnusedLocals",
+    "test:navigateur": "node --test tests/navigateur/*.test.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@pegase/extension-sdk": "https://github.com/PoongalOO/pegaselab-extension-sdk/releases/download/v0.13.0/pegase-extension-sdk-0.13.0.tgz",
+    "esbuild": "^0.25.0",
+    "playwright": "^1.65.1",
+    "typescript": "^5.9.0"
+  }
+}
