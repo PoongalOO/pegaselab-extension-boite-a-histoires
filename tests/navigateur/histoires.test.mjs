@@ -427,15 +427,80 @@ test('résultats : compteurs anonymes de l\'auteur, permission refusée', async 
   assert.deepEqual(erreurs, []);
 });
 
-test('joueur : son que l\'appareil ne sait pas lire, message à la place du bouton', async () => {
+test('joueur : son que l\'appareil ne sait pas lire, message dans la page, bouton de narration désactivé', async () => {
   const contenu = histoire({ narrationAuto: false });
   contenu.pages[0].narration = { fichier: NARRATION, transcription: '' };
   const { cadre, erreurs } = await ouvrir(navigateur, { page: 'joueur', parcours: { titre: contenu.titre, contenu }, medias: { [NARRATION]: 'data:audio/webm;base64,AAAAAAAAAAAAAAAA' } });
   await cadre.getByRole('button', { name: 'Commencer la lecture' }).click();
   await cadre.getByText('Ce son ne peut pas être lu sur cet appareil.').waitFor();
-  assert.equal(await cadre.getByRole('button', { name: 'Écouter la page' }).count(), 0);
+  const bouton = cadre.getByRole('button', { name: 'Écouter la page' });
+  assert.equal(await bouton.isDisabled(), true);
+  assert.equal(await bouton.getAttribute('title'), 'Narration illisible sur cet appareil');
   // le chargement échoué peut être signalé dans la console : ce n'est pas une erreur de l'extension
   assert.deepEqual(erreurs.filter((e) => !/Failed to load|MEDIA_ERR|ERR_FILE/.test(e)), []);
+});
+
+test('joueur : bouton de narration au même endroit sur chaque page, progression du son en cours, résultat de la fin renvoyé après un refus pour débit', async () => {
+  const SON = '01JD0000000000000000000009';
+  const contenu = histoire({ narrationAuto: false, transition: { son: 'aucun', fichier: null, visuel: 'aucun' } });
+  // page 1 : long titre et narration ; page 2 : sans narration, avec un bloc son ; page 3 : image en pleine page et narration
+  contenu.pages[0].titre = 'Un très long titre de page, qui passe sur plusieurs lignes sur un téléphone';
+  contenu.pages[0].narration = { fichier: NARRATION, transcription: 'Il était une fois un loup.' };
+  contenu.pages[1].blocs.push({ id: 'a1', type: 'audio', fichier: SON, titre: '', transcription: '' });
+  contenu.pages[2].mise = 'illustration';
+  contenu.pages[2].blocs.unshift({ id: 'i1', type: 'image', fichier: IMAGE, alt: 'Le ciel', legende: '' });
+  contenu.pages[2].narration = { fichier: NARRATION, transcription: '' };
+  const { onglet, cadre, erreurs, core } = await ouvrir(navigateur, { largeur: 390, page: 'joueur', parcours: { titre: contenu.titre, contenu }, medias: { [NARRATION]: wav(1.5), [SON]: wav(1) } });
+  await cadre.getByRole('button', { name: 'Commencer la lecture' }).click();
+  await cadre.locator('.nav-rang', { hasText: '1 / 3' }).waitFor();
+  const bouton = cadre.locator('.nav-narration');
+  const nav = cadre.locator('.navigation-livre');
+  /** place du bouton dans la barre du bas (la barre suit le bas de la page, comme Précédent et Suite) */
+  const place = async () => {
+    const [b, n] = [await bouton.boundingBox(), await nav.boundingBox()];
+    return { x: Math.round(b.x), haut: Math.round(b.y - n.y), largeur: Math.round(b.width), hauteur: Math.round(b.height) };
+  };
+  const reference = await place();
+  assert.equal(await bouton.isDisabled(), false);
+  assert.equal(await cadre.locator('.progression-media').getAttribute('aria-hidden'), 'true', 'rien en cours');
+
+  // lecture : libellé et icône changent, pas la place ni la largeur ; progression de la narration
+  await cadre.getByRole('button', { name: 'Écouter la page' }).click();
+  await cadre.getByRole('button', { name: 'Arrêter la lecture' }).waitFor();
+  assert.deepEqual(await place(), reference, 'pendant la lecture');
+  const barre = cadre.getByRole('progressbar', { name: 'Narration de la page' });
+  await barre.waitFor();
+  assert.match(await barre.getAttribute('aria-valuetext'), /^0:0[01] sur 0:01$/);
+  assert.deepEqual(await accessibilite(onglet), [], 'narration en cours');
+  await cadre.getByRole('button', { name: 'Arrêter la lecture' }).click();
+  await cadre.getByRole('progressbar', { name: 'Narration de la page (en pause)' }).waitFor();
+
+  // page 2 : pas de narration, bouton désactivé au même endroit ; progression du bloc son lancé
+  await cadre.getByRole('button', { name: 'Suite', exact: true }).click();
+  await cadre.locator('.nav-rang', { hasText: '2 / 3' }).waitFor();
+  assert.equal(await bouton.isDisabled(), true);
+  assert.equal(await bouton.getAttribute('title'), 'Pas de narration sur cette page');
+  assert.deepEqual(await place(), reference, 'page sans narration');
+  assert.equal(await cadre.locator('.progression-media').getAttribute('aria-hidden'), 'true', 'narration de la page quittée');
+  await cadre.locator('.bloc-audio audio').evaluate((a) => a.play());
+  await cadre.getByRole('progressbar', { name: 'Son' }).waitFor();
+  // fin du son : barre retirée
+  await cadre.locator('.progression-media:not(.active)').waitFor({ timeout: 4000 });
+
+  // page 3 : image en pleine page, bouton toujours au même endroit
+  await cadre.getByRole('button', { name: 'Suite', exact: true }).click();
+  await cadre.locator('.nav-rang', { hasText: '3 / 3' }).waitFor();
+  assert.equal(await bouton.isDisabled(), false);
+  assert.deepEqual(await place(), reference, 'page en mise « illustration »');
+
+  // fin : deux refus pour trop de requêtes, résultat renvoyé une seconde plus tard
+  await onglet.evaluate(() => { window.etatCore.refusDebit = 2; });
+  await cadre.getByRole('button', { name: 'Fin', exact: true }).click();
+  await onglet.waitForFunction(() => window.etatCore.resultats.at(-1)?.termine === true, null, { timeout: 5000 });
+  const etat = await core();
+  assert.equal(etat.refusesDebit, 2);
+  assert.deepEqual(etat.resultats.at(-1), { score: 3, termine: true, details: { page: 4, total: 3, vues: 3 } });
+  assert.deepEqual(erreurs, []);
 });
 
 test('joueur : appareil réglé pour réduire les animations, aucun effet visuel', async () => {

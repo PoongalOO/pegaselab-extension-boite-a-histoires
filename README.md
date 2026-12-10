@@ -28,8 +28,11 @@ droite), sans modes de validation ni QR codes : on passe de page en page.
     aucun droit à céder), ou un son déposé par l'auteur ;
   - un effet visuel à l'entrée de la page : page qui tourne, fondu ou glissement. Il n'est pas joué si l'appareil demande
     de réduire les animations.
-- **Narration** lancée seule à l'ouverture de la page, ou par le bouton « Écouter la page ». En **lecture enchaînée**, la
-  page suivante s'ouvre à la fin de la narration.
+- **Narration** lancée seule à l'ouverture de la page, ou par le bouton « Écouter » de la barre du bas, entre « Précédent »
+  et « Suite » : toujours au même endroit, quelle que soit la page (titre, mise en page), désactivé sur une page sans
+  narration. En **lecture enchaînée**, la page suivante s'ouvre à la fin de la narration.
+- **Barre de progression** du son ou de la vidéo en cours (narration, bloc Son ou Vidéo), en haut du livre, sous la barre
+  de titre ; atténuée pendant une pause, retirée à la fin du son.
 - Thèmes de l'ExpressLab (Ardoise, Lagon, Corail, Forêt, Minuit, Lavande, Éditorial, Pop) et trois tailles de texte.
 
 ## Sons : conversion en AAC ou en Opus

@@ -9,8 +9,9 @@ import { classeEffet, deverrouillerAudio, DUREE_EFFET, jouerSon } from './transi
 /**
  * Le livre : couverture (page d'accueil), pages, page de fin. Navigation par les boutons « Précédent » et « Suite »,
  * les flèches du clavier ou un glissement du doigt ; sommaire des pages. Avant chaque page : son puis effet de
- * transition, puis narration de la page (automatique ou au bouton « Écouter »), et page suivante à la fin de la
- * narration en lecture enchaînée. Utilisé par le joueur (lecteur de Pégase, PégaseLab) et par l'aperçu de l'éditeur.
+ * transition, puis narration de la page (automatique ou au bouton « Écouter » de la barre du bas, toujours au même
+ * endroit), et page suivante à la fin de la narration en lecture enchaînée. Barre de progression du son ou de la vidéo
+ * en cours en haut du livre. Utilisé par le joueur (lecteur de Pégase, PégaseLab) et par l'aperçu de l'éditeur.
  *
  * Positions : 0 la couverture, 1 à N les pages, N + 1 la fin.
  */
@@ -58,6 +59,12 @@ function blocTexte(t: string): Node[] {
   return paragraphes(t).map((segments) => el('p', {}, ...segments.map((s) => (s.gras ? el('strong', { texte: s.texte }) : s.italique ? el('em', { texte: s.texte }) : s.texte))));
 }
 
+/** Durée lisible : 1:05 */
+function temps(secondes: number): string {
+  const s = Math.max(0, Math.floor(secondes));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 function transcription(t: string, libelle = 'Transcription'): HTMLElement | null {
   if (!t.trim()) return null;
   return el('details', { class: 'transcription' }, el('summary', { texte: libelle }), ...blocTexte(t));
@@ -86,15 +93,72 @@ export function afficherLivre(zone: HTMLElement, h: Histoire, options: OptionsLi
   const boutonSuite = el('button', { type: 'button', class: 'nav-suite' }, el('span', { texte: 'Suite' }), icone('suivant'));
   const rang = el('span', { class: 'nav-rang' });
   const boutonSommaire = el('button', { type: 'button', class: 'nav-sommaire', 'aria-haspopup': 'dialog' }, icone('sommaire'), el('span', { texte: 'Sommaire' }));
+  // narration : bouton de la barre du bas, au même endroit sur toutes les pages ; les deux libellés occupent la même
+  // place (le plus long fixe la largeur), seul le libellé courant est visible
+  const boutonNarration = el('button', { type: 'button', class: 'nav-narration', 'aria-label': 'Écouter la page' },
+    el('span', { class: 'icones-narration' }, icone('son'), icone('pause')),
+    el('span', { class: 'libelles-narration' }, el('span', { class: 'libelle-ecouter', texte: 'Écouter' }), el('span', { class: 'libelle-arreter', texte: 'Arrêter' })));
+  const avecNarration = h.pages.some((pg) => pg.narration.fichier);
   const navigation = el('nav', { class: 'navigation-livre', 'aria-label': 'Navigation dans l\'histoire' },
-    boutonPrecedent, el('div', { class: 'nav-milieu' }, rang, options.barre ? null : boutonSommaire), boutonSuite);
+    boutonPrecedent, el('div', { class: 'nav-milieu' }, avecNarration ? boutonNarration : null, rang, options.barre ? null : boutonSommaire), boutonSuite);
   const fond = el('div', { class: 'livre-contenu' }, scene, navigation);
-  racine.append(fond, annonce);
+  // progression du son ou de la vidéo en cours, en haut du livre (sous la barre de titre de l'hôte)
+  const progressionRemplie = el('div', { class: 'progression-remplie' });
+  const progression = el('div', { class: 'progression-media', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-hidden': 'true' }, progressionRemplie);
+  racine.append(progression, fond, annonce);
   zone.replaceChildren(racine);
 
   boutonPrecedent.addEventListener('click', () => { deverrouillerAudio(); aller(position - 1); });
   boutonSuite.addEventListener('click', () => { deverrouillerAudio(); aller(position + 1); });
   boutonSommaire.addEventListener('click', () => ouvrirSommaire());
+  boutonNarration.addEventListener('click', () => {
+    const n = narrationCourante;
+    if (!n || n.illisible) return;
+    deverrouillerAudio();
+    if (n.lecteur.paused) n.lecteur.play().catch(() => undefined);
+    else n.lecteur.pause();
+  });
+
+  /* Narration de la page ouverte : bouton de la barre du bas */
+  let narrationCourante: { lecteur: HTMLAudioElement; illisible: boolean } | null = null;
+  function majNarration(): void {
+    const n = narrationCourante;
+    const enCours = Boolean(n && !n.illisible && !n.lecteur.paused && !n.lecteur.ended);
+    boutonNarration.disabled = !n || n.illisible;
+    boutonNarration.classList.toggle('en-cours', enCours);
+    boutonNarration.setAttribute('aria-label', enCours ? 'Arrêter la lecture' : 'Écouter la page');
+    boutonNarration.title = !n ? 'Pas de narration sur cette page' : n.illisible ? 'Narration illisible sur cet appareil' : '';
+  }
+
+  /* Progression du son ou de la vidéo en cours (le dernier lancé, s'il est encore dans la page) */
+  let mediaActif: HTMLMediaElement | null = null;
+  function majProgression(): void {
+    const m = mediaActif?.isConnected ? mediaActif : null;
+    const duree = m && Number.isFinite(m.duration) && m.duration > 0 ? m.duration : 0;
+    if (!m || !duree || m.ended) {
+      progression.classList.remove('active', 'en-pause');
+      progression.setAttribute('aria-hidden', 'true');
+      progressionRemplie.style.setProperty('transform', 'scaleX(0)');
+      return;
+    }
+    const part = Math.min(1, m.currentTime / duree);
+    const nom = m.classList.contains('narration-audio') ? 'Narration de la page' : m.getAttribute('aria-label') || (m instanceof HTMLVideoElement ? 'Vidéo' : 'Son');
+    progression.classList.add('active');
+    progression.classList.toggle('en-pause', m.paused);
+    progression.removeAttribute('aria-hidden');
+    progression.setAttribute('aria-label', m.paused ? `${nom} (en pause)` : nom);
+    progression.setAttribute('aria-valuenow', String(Math.round(part * 100)));
+    progression.setAttribute('aria-valuetext', `${temps(m.currentTime)} sur ${temps(duree)}`);
+    progressionRemplie.style.setProperty('transform', `scaleX(${part})`);
+  }
+  // événements des médias, qui ne remontent pas : écoutés en phase de capture
+  for (const nom of ['play', 'pause', 'timeupdate', 'durationchange', 'seeked', 'ended', 'emptied']) {
+    racine.addEventListener(nom, (e) => {
+      if (!(e.target instanceof HTMLMediaElement)) return;
+      if (nom === 'play') mediaActif = e.target;
+      if (e.target === mediaActif) majProgression();
+    }, true);
+  }
 
   /* Barre de l'hôte */
   let derniereBarre = '';
@@ -176,33 +240,29 @@ export function afficherLivre(zone: HTMLElement, h: Histoire, options: OptionsLi
     }
   }
 
-  /** Narration de la page : bouton Écouter / Arrêter, transcription ; automatique selon les réglages */
-  function narration(pg: Page, moi: number): HTMLElement | null {
+  /**
+   * Narration de la page : son (sans commandes, joué par le bouton de la barre du bas) et transcription ; automatique
+   * selon les réglages. Son illisible sur l'appareil : message dans la page, bouton désactivé
+   */
+  function narration(pg: Page, moi: number): Node[] {
     const id = pg.narration.fichier;
-    if (!id) return null;
+    if (!id) return [];
     const lecteur = el('audio', { preload: 'auto', class: 'narration-audio' });
-    const libelle = el('span', { texte: 'Écouter la page' });
-    const b = el('button', { type: 'button', class: 'bouton-narration', 'aria-pressed': 'false' }, icone('son'), libelle);
-    const majBouton = () => {
-      const enCours = !lecteur.paused && !lecteur.ended;
-      libelle.textContent = enCours ? 'Arrêter la lecture' : 'Écouter la page';
-      b.setAttribute('aria-pressed', String(enCours));
-    };
+    const courante = { lecteur, illisible: false };
+    narrationCourante = courante;
+    const maj = () => { if (narrationCourante === courante) majNarration(); };
     surIllisible(lecteur, (message) => {
-      b.replaceWith(message);
+      lecteur.replaceWith(message);
+      courante.illisible = true;
+      maj();
       // lecture enchaînée : la page reste ouverte, le lecteur continue avec Suite
       narrationEnAttente.lancer = null;
     });
-    lecteur.addEventListener('play', majBouton);
-    lecteur.addEventListener('pause', majBouton);
+    lecteur.addEventListener('play', maj);
+    lecteur.addEventListener('pause', maj);
     lecteur.addEventListener('ended', () => {
-      majBouton();
+      maj();
       if (h.lecture.enchainee && moi === jeton && position <= total) aller(position + 1);
-    });
-    b.addEventListener('click', () => {
-      deverrouillerAudio();
-      if (lecteur.paused) lecteur.play().catch(() => undefined);
-      else lecteur.pause();
     });
     adresse(id).then((src) => {
       if (!src || moi !== jeton) return;
@@ -210,7 +270,8 @@ export function afficherLivre(zone: HTMLElement, h: Histoire, options: OptionsLi
       if (h.lecture.narrationAuto) narrationEnAttente.lancer = () => { lecteur.play().catch(() => undefined); };
       if (narrationEnAttente.prete) narrationEnAttente.lancer?.();
     });
-    return el('div', { class: 'narration' }, b, lecteur, transcription(pg.narration.transcription, 'Texte lu'));
+    const texteLu = transcription(pg.narration.transcription, 'Texte lu');
+    return texteLu ? [lecteur, el('div', { class: 'narration' }, texteLu)] : [lecteur];
   }
   /** narration à lancer une fois la transition jouée */
   const narrationEnAttente: { lancer: (() => void) | null; prete: boolean } = { lancer: null, prete: false };
@@ -253,7 +314,7 @@ export function afficherLivre(zone: HTMLElement, h: Histoire, options: OptionsLi
       fondImage,
       el('div', { class: 'contenu-page' },
         titre ? el('h1', { class: 'titre-page', tabindex: '-1', texte: titre }) : el('h1', { class: 'visuellement-cache', tabindex: '-1', texte: `Page ${n}` }),
-        narration(pg, moi),
+        ...narration(pg, moi),
         ...contenus,
         !contenus.length && !pg.narration.fichier ? el('p', { class: 'discret', texte: 'Page vide.' }) : null));
   }
@@ -283,12 +344,16 @@ export function afficherLivre(zone: HTMLElement, h: Histoire, options: OptionsLi
     position = cible;
     narrationEnAttente.lancer = null;
     narrationEnAttente.prete = false;
+    narrationCourante = null;
+    mediaActif = null;
+    majProgression();
     if (position >= 1 && position <= total) vues.add(position);
     // son de transition avant la page (pas à l'ouverture du livre)
     const pageCible = position >= 1 && position <= total ? h.pages[position - 1] : null;
     const t = pageCible ? transitionDe(h, pageCible) : h.lecture.transition;
     const ecran = position === 0 ? ecranCouverture() : position === fin ? ecranFin() : ecranPage(position, moi);
     majNavigation();
+    majNarration();
     majBarre();
     options.resultat?.(lecture(position, total, vues));
     if (position >= 1 && position <= total) options.memoire?.ecrire(position);

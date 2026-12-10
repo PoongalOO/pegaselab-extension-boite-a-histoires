@@ -152,6 +152,12 @@ function hote() {
         : erreur('permission_refusee', 'Permission refusée.'),
     'parcours.lire': () => etat.parcours ?? erreur('introuvable', 'Parcours introuvable.'),
     'resultats.enregistrer': (resultat) => {
+      // trop de requêtes (refusDebit : nombre de refus à rendre), comme le joueur hors ligne du lecteur
+      if (etat.refusDebit > 0) {
+        etat.refusDebit--;
+        etat.refusesDebit = (etat.refusesDebit ?? 0) + 1;
+        return erreur('debit_depasse', 'Trop de requêtes.');
+      }
       etat.resultats.push(resultat);
       return { enregistre: true };
     },

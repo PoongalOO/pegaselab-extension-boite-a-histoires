@@ -355,7 +355,7 @@ const ONGLET: Record<Onglet, () => Node[]> = {
     ...choixTransition(h.lecture.transition),
     el('h2', { texte: 'Narration' }),
     caseACocher('Lancer la narration de chaque page à son ouverture', h.lecture.narrationAuto, (v) => { h.lecture.narrationAuto = v; },
-      'Sinon, le lecteur appuie sur « Écouter la page ». Le navigateur peut bloquer la première lecture automatique : le bouton reste toujours là.'),
+      'Sinon, le lecteur appuie sur « Écouter », dans la barre du bas. Le navigateur peut bloquer la première lecture automatique : le bouton reste toujours là.'),
     caseACocher('Lecture enchaînée : passer seul à la page suivante à la fin de la narration', h.lecture.enchainee, (v) => { h.lecture.enchainee = v; },
       'Pratique pour une histoire écoutée sans toucher l\'écran. Les boutons Précédent et Suite restent disponibles.')),
 
@@ -458,7 +458,7 @@ const ONGLET: Record<Onglet, () => Node[]> = {
       el('li', {}, el('strong', { texte: 'Sons' }), ' : à chaque son déposé, l\'éditeur propose de le convertir en AAC (.m4a) et montre le poids actuel et le poids obtenu. La voix se contente de 64 kb/s en mono ; la musique demande 128 kb/s en stéréo.'),
       el('li', {}, el('strong', { texte: 'Médiathèque' }), ' : le poids de l\'histoire téléchargée et la place de votre compte, chaque fichier du plus lourd au plus léger et où il sert. « Alléger » convertit un son déjà déposé et le remplace partout dans l\'histoire ; un fichier inutilisé se retire ou se supprime.'),
       el('li', {}, el('strong', { texte: 'Transitions' }), ' : un son (page qui tourne, carillon, clochette ou votre son) et un effet visuel entre les pages, pour toute l\'histoire ou pour une page.'),
-      el('li', {}, el('strong', { texte: 'Lecture' }), ' : boutons Précédent et Suite, flèches du clavier ou glissement du doigt ; sommaire des pages ; narration automatique et lecture enchaînée au choix.'),
+      el('li', {}, el('strong', { texte: 'Lecture' }), ' : boutons Précédent et Suite, flèches du clavier ou glissement du doigt ; sommaire des pages ; bouton Écouter de la narration dans la barre du bas ; progression du son ou de la vidéo en cours en haut du livre ; narration automatique et lecture enchaînée au choix.'),
       el('li', {}, el('strong', { texte: 'Publication' }), ' : cochez la case des droits, puis publiez. L\'histoire reçoit un code à donner aux lecteurs.')),
     el('p', { class: 'discret centre', texte: 'Les modifications sont enregistrées automatiquement quelques secondes après chaque changement.' })),
 };

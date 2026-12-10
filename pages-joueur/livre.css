@@ -78,10 +78,7 @@ body.joueur .scene { min-height: 420px; }
 .transcription { margin-top: 8px; font-size: 0.9em; }
 .transcription summary { cursor: pointer; color: var(--livre-discret); min-height: 32px; }
 .transcription p { margin: 0.4em 0; }
-.narration { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.bouton-narration { background: var(--livre-carte); color: var(--livre-texte); border-color: var(--livre-bouton) !important; font-weight: 600; }
-.bouton-narration[aria-pressed="true"] { background: var(--livre-bouton); color: var(--livre-bouton-texte); }
-.narration .transcription { flex-basis: 100%; }
+.narration .transcription { margin-top: 0; }
 .media-illisible { margin: 0; padding: 8px 12px; border-left: 4px solid var(--livre-bouton); background: var(--livre-carte); color: var(--livre-texte); font-size: 0.9em; }
 
 /* Mise en page « illustration » : image en pleine page, textes en bandeau */
@@ -102,20 +99,47 @@ body.joueur .scene { min-height: 420px; }
 .actions-fin { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
 
 /* Navigation */
+/* Grille : le groupe du milieu (narration, rang, sommaire) reste centré, quelle que soit la largeur de « Suite » ou
+   « Fin » ; le bouton de narration est ainsi toujours au même endroit. Côtés jamais plus étroits que leur bouton
+   (écran très étroit : le milieu se décale de quelques pixels plutôt que de chevaucher « Suite ») */
 .navigation-livre {
-  position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  align-items: center; gap: 8px;
   padding: 10px max(12px, calc((100% - 760px) / 2 + 16px)); background: var(--livre-bandeau); color: var(--livre-bandeau-texte);
 }
 .navigation-livre[hidden] { display: none; }
 .navigation-livre button { background: var(--livre-bouton); color: var(--livre-bouton-texte); font-weight: 700; min-width: 120px; }
 .navigation-livre button.nav-sommaire { background: transparent; color: var(--livre-bandeau-texte); border-color: currentColor; min-width: 0; font-weight: 600; }
 .navigation-livre button[hidden] { visibility: hidden; display: inline-flex; }
+.navigation-livre .nav-precedent { justify-self: start; }
+.navigation-livre .nav-suite { justify-self: end; }
 .nav-milieu { display: flex; align-items: center; gap: 12px; }
-.nav-rang { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+/* largeur fixe : « 12 / 12 » comme « Fin » */
+.nav-rang { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; min-width: 4.5em; text-align: center; }
+.navigation-livre button.nav-narration { background: transparent; color: var(--livre-bandeau-texte); border-color: currentColor; min-width: 0; font-weight: 600; }
+.navigation-livre button.nav-narration.en-cours { background: var(--livre-bouton); color: var(--livre-bouton-texte); border-color: var(--livre-bouton); }
+.icones-narration { display: inline-grid; }
+.icones-narration > .icone, .libelles-narration > span { grid-area: 1 / 1; }
+.icones-narration > .icone:last-child, .nav-narration.en-cours .icones-narration > .icone:first-child { visibility: hidden; }
+.nav-narration.en-cours .icones-narration > .icone:last-child { visibility: visible; }
+.libelles-narration { display: inline-grid; justify-items: start; }
+.libelle-arreter, .nav-narration.en-cours .libelle-ecouter { visibility: hidden; }
+.nav-narration.en-cours .libelle-arreter { visibility: visible; }
 @media (max-width: 480px) {
+  .navigation-livre { gap: 6px; }
   .navigation-livre button { min-width: 0; padding: 10px 12px; }
-  .nav-sommaire span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .navigation-livre .nav-precedent, .navigation-livre .nav-sommaire, .navigation-livre .nav-narration { min-width: 48px; padding: 10px; }
+  .nav-milieu { gap: 6px; }
+  .nav-sommaire span, .nav-precedent span, .libelles-narration { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .nav-rang { min-width: 3.2em; }
 }
+
+/* Progression du son ou de la vidéo en cours : fine barre en haut du livre, place gardée (rien ne bouge) */
+.progression-media { position: sticky; top: 0; z-index: 6; height: 6px; background: transparent; overflow: hidden; }
+.progression-media.active { background: var(--livre-bordure); }
+.progression-remplie { height: 100%; background: var(--livre-bouton); transform: scaleX(0); transform-origin: left center; transition: transform 0.25s linear; }
+.progression-media:not(.active) .progression-remplie { visibility: hidden; transition: none; }
+.progression-media.en-pause .progression-remplie { opacity: 0.55; }
 
 /* Sommaire */
 .fenetre-sommaire {
@@ -144,6 +168,7 @@ body.joueur .scene { min-height: 420px; }
 @keyframes livre-page-arriere { from { opacity: 0.3; transform: perspective(1400px) rotateY(75deg); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .ecran { animation: none !important; }
+  .progression-remplie { transition: none; }
 }
 
 /* Dans l'aperçu de l'éditeur : titres et listes déroulantes de l'éditeur sans effet sur le livre */
