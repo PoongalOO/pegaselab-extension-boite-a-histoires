@@ -47,6 +47,8 @@ function hote() {
     etatJoueur: null,
     // médias connus (identifiant → adresse data:), en plus des fichiers déposés
     medias: {},
+    // place du compte (quota null : sans limite)
+    quota: { utilise: 0, quota: 104857600 },
   });
   const projets = (window.projetsCore = new Map());
   const cadre = document.querySelector('iframe');
@@ -196,13 +198,17 @@ function hote() {
       return { affichee: true };
     },
     'fichiers.lister': () => ({ fichiers: etat.fichiers }),
+    // contenu d'un fichier déposé : Blob joint à la réponse (comme le pont du Core)
+    'fichiers.lire': ({ id }) => window.blobsCore?.[id] ?? erreur('introuvable', 'Fichier introuvable.'),
+    'quota.lire': () => ({ compte: etat.quota, partage: { utilise: 0, quota: 5242880 } }),
     // fichier joint au message du pont : nature déduite de son type, identifiant au format de Pégase
     'fichiers.deposer': (_, blob) => {
       if (etat.depotRefuse) return erreur('quota_depasse', 'Quota dépassé.');
       const type = blob?.type || 'image/png';
       const nature = type.startsWith('audio/') ? 'audio' : type.startsWith('video/') ? 'video' : 'image';
       const fichier = {
-        id: `01JD${String(etat.fichiers.length + 10).padStart(22, '0')}`,
+        // compteur : un identifiant jamais repris, même après une suppression
+        id: `01JD${String((etat.suivantFichier = (etat.suivantFichier ?? 10) + 1)).padStart(22, '0')}`,
         type: nature === 'image' ? 'image/png' : type,
         nature,
         taille: blob?.size ?? 0,

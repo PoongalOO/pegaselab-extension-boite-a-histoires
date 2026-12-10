@@ -292,6 +292,48 @@ export function fichiersCites(h: Histoire): string[] {
   return [...ids];
 }
 
+/**
+ * Usages de chaque fichier dans l'histoire, pour la médiathèque : « Couverture », « Page 2 : image », « Page 3 :
+ * narration », « Transition entre les pages », « Page 4 : transition »…
+ */
+export function usagesFichiers(h: Histoire): Map<string, string[]> {
+  const usages = new Map<string, string[]>();
+  const ajouter = (id: string | null, usage: string) => {
+    if (!id) return;
+    const liste = usages.get(id) ?? [];
+    if (!liste.includes(usage)) liste.push(usage);
+    usages.set(id, liste);
+  };
+  ajouter(h.couverture.fichier, 'Couverture');
+  if (h.lecture.transition.son === 'perso') ajouter(h.lecture.transition.fichier, 'Transition entre les pages');
+  h.pages.forEach((pg, rang) => {
+    const n = `Page ${rang + 1}`;
+    for (const b of pg.blocs) if (b.type !== 'texte') ajouter(b.fichier, `${n} : ${b.type === 'image' ? 'image' : b.type === 'audio' ? 'son' : 'vidéo'}`);
+    ajouter(pg.narration.fichier, `${n} : narration`);
+    if (pg.transition?.son === 'perso') ajouter(pg.transition.fichier, `${n} : transition`);
+  });
+  return usages;
+}
+
+/** Remplace un fichier par un autre partout dans l'histoire (son allégé) ; rend le nombre de remplacements */
+export function remplacerFichier(h: Histoire, ancien: string, nouveau: string): number {
+  let n = 0;
+  const remplacer = <T extends { fichier: string | null }>(o: T) => {
+    if (o.fichier === ancien) {
+      o.fichier = nouveau;
+      n++;
+    }
+  };
+  remplacer(h.couverture);
+  remplacer(h.lecture.transition);
+  for (const pg of h.pages) {
+    for (const b of pg.blocs) if (b.type !== 'texte') remplacer(b);
+    remplacer(pg.narration);
+    if (pg.transition) remplacer(pg.transition);
+  }
+  return n;
+}
+
 /** Ce qui empêche de publier */
 export function problemesPublication(h: Histoire): string[] {
   const resultat: string[] = [];

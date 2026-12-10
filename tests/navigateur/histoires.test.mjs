@@ -323,6 +323,92 @@ test('joueur : barre de l\'hôte, narration automatique et lecture enchaînée, 
   assert.deepEqual(erreurs, []);
 });
 
+/** Fichier du compte dans le faux Core (taille annoncée facultative, pour un fichier lourd) */
+async function ajouterFichier(onglet, { id, type, nom, contenu, taille, nature }) {
+  await onglet.evaluate(({ id, type, nom, contenu, taille, nature }) => {
+    (window.blobsCore ??= {})[id] = new Blob([new Uint8Array(contenu)], { type });
+    window.etatCore.fichiers.push({ id, type, nature, nom, taille: taille ?? contenu.length, cree: '2026-12-01T10:00:00Z', ...(nature === 'image' ? { largeur: 1600, hauteur: 900 } : {}) });
+  }, { id, type, nom, contenu: [...contenu], taille, nature });
+}
+
+test('médiathèque : poids, espace du compte, usages, son allégé et remplacé, suppression, autres histoires, dépôt multiple', async () => {
+  const SON = '01JD0000000000000000000005';
+  const AUTRE = '01JD0000000000000000000006';
+  const LIBRE = '01JD0000000000000000000007';
+  const contenu = histoire();
+  contenu.pages[0].narration = { fichier: SON, transcription: '' };
+  const autre = m.nouvelleHistoire('Autre histoire');
+  autre.couverture = { fichier: AUTRE, alt: 'x' };
+  const { onglet, cadre, erreurs, core } = await ouvrir(navigateur, { page: 'edition', parametre: 'p1', projets: [projet(contenu), projet(autre, 'p2')] });
+  await ajouterFichier(onglet, { id: IMAGE, type: 'image/png', nature: 'image', nom: null, contenu: PNG, taille: 6_000_000 });
+  await ajouterFichier(onglet, { id: SON, type: 'audio/mpeg', nature: 'audio', nom: 'la-440.mp3', contenu: MP3 });
+  await ajouterFichier(onglet, { id: AUTRE, type: 'image/png', nature: 'image', nom: null, contenu: PNG });
+  await ajouterFichier(onglet, { id: LIBRE, type: 'image/jpeg', nature: 'image', nom: null, contenu: PNG });
+  await cadre.getByRole('button', { name: 'Médiathèque', exact: true }).click();
+  await cadre.getByRole('heading', { name: 'Poids de l\'histoire' }).waitFor();
+  await cadre.getByText('téléchargés par les lecteurs, en 2 fichiers.').waitFor();
+  assert.equal(await cadre.locator('.total .valeur').textContent(), '6 Mo');
+  assert.deepEqual(await cadre.locator('.table-poids tbody tr').allInnerTexts(), ['Images\t1\t6 Mo\t99,7 %', 'Sons\t1\t17 Ko\t0,3 %']);
+  await cadre.getByText('0 o utilisés sur 105 Mo').waitFor();
+  // fichiers du plus lourd au plus léger, où ils servent ; un fichier lourd signalé
+  const lignes = cadre.locator('.table-fichiers tbody tr');
+  assert.equal(await lignes.count(), 2);
+  assert.match(await lignes.nth(0).locator('.nom-fichier').innerText(), /lourd\s+Couverture/i);
+  assert.match(await lignes.nth(1).locator('.nom-fichier').innerText(), /^la-440\.mp3\s+Page 1 : narration$/);
+  assert.equal(await lignes.nth(1).locator('td').nth(2).textContent(), 'Son (MP3)');
+  await cadre.getByText('Un fichier pèse plus de').waitFor();
+  assert.equal(await cadre.getByRole('button', { name: 'Supprimer : la-440.mp3' }).isDisabled(), true, 'fichier utilisé');
+  assert.deepEqual(await accessibilite(onglet), [], 'médiathèque');
+
+  // son allégé (Opus : Chromium sous Linux), remplacé dans l'histoire
+  await cadre.getByRole('button', { name: 'Alléger : la-440.mp3' }).click();
+  await cadre.getByRole('button', { name: 'Convertir : Voix (32 kb/s, mono)' }).click();
+  await cadre.getByRole('button', { name: 'Déposer le fichier converti' }).click();
+  await cadre.getByText(/^Son allégé : [3-6] Ko au lieu de 17 Ko, remplacé dans un endroit de l'histoire\./).waitFor();
+  const converti = (await core()).fichiers.find((f) => f.type === 'audio/webm');
+  assert.match(await cadre.locator('.table-fichiers tbody tr', { hasText: 'la-440.mp3' }).innerText(), /Pas encore utilisé/);
+  await cadre.getByRole('button', { name: 'Enregistrer' }).click();
+  await cadre.getByText('Enregistré', { exact: true }).waitFor();
+  assert.equal((await core()).projets[0].contenu.pages[0].narration.fichier, converti.id);
+
+  // l'ancien son, inutilisé, se supprime
+  await cadre.getByRole('button', { name: 'Supprimer : la-440.mp3' }).click();
+  await cadre.getByText('Il ne sert à aucune autre de vos histoires.').waitFor();
+  await cadre.getByRole('button', { name: 'Supprimer le fichier' }).click();
+  await cadre.getByText('la-440.mp3 : supprimé.').waitFor();
+  assert.equal((await core()).fichiers.some((f) => f.id === SON), false);
+
+  // fichiers des autres histoires : ajout, suppression signalée, retrait
+  await cadre.getByText('Ajouter un fichier de mes autres histoires (2)').click();
+  const ajout = cadre.locator('.fichiers-autres li').filter({ hasText: 'Image (PNG, 1600×900)' });
+  await ajout.getByRole('button', { name: /^Ajouter à l'histoire/ }).click();
+  await cadre.getByText(/: ajouté à l'histoire\.$/).waitFor();
+  const ligneAutre = cadre.locator('.table-fichiers tbody tr', { hasText: 'Pas encore utilisé' }).filter({ hasText: 'PNG' });
+  await ligneAutre.getByRole('button', { name: /^Supprimer/ }).click();
+  await cadre.getByText('Attention : ce fichier sert aussi à l\'histoire « Autre histoire », où il disparaîtra.').waitFor();
+  await cadre.getByRole('button', { name: 'Annuler' }).click();
+  await ligneAutre.getByRole('button', { name: /^Retirer/ }).click();
+  await cadre.getByText('Ajouter un fichier de mes autres histoires (2)').waitFor();
+
+  // dépôt de plusieurs fichiers : conversion proposée pour le son, original gardé ici
+  await cadre.locator('#mediatheque-depot').setInputFiles([
+    { name: 'dessin.png', mimeType: 'image/png', buffer: PNG },
+    { name: 'chant.mp3', mimeType: 'audio/mpeg', buffer: MP3 },
+  ]);
+  await cadre.locator('.conversion-depot .panneau-son').getByRole('button', { name: 'Garder le fichier d\'origine' }).click();
+  await cadre.getByText('2 fichiers déposés.').waitFor();
+  // fichiers rattachés à l'histoire (stockage privé, écrit après chaque changement) : le son converti et les deux dépôts
+  await onglet.waitForTimeout(500);
+  console.log('IDS', JSON.stringify((await core()).stockage.medias), JSON.stringify((await core()).fichiers.map((f) => [f.id, f.type, f.nom])));
+  await onglet.waitForFunction(() => window.etatCore.stockage.medias?.p1?.valeur.ids.length === 3, null, { timeout: 3000 });
+  const ids = (await core()).stockage.medias.p1.valeur.ids;
+  assert.equal(ids.includes(SON) || ids.includes(AUTRE), false);
+  await cadre.getByLabel('Partie', { exact: true }).selectOption('audio');
+  assert.deepEqual(await cadre.locator('.table-fichiers tbody tr .nom').allTextContents(), ['chant.mp3', 'fichier']);
+  assert.deepEqual(await accessibilite(onglet), [], 'médiathèque après les actions');
+  assert.deepEqual(erreurs, []);
+});
+
 test('résultats : compteurs anonymes de l\'auteur, permission refusée', async () => {
   const contenu = histoire();
   const publie = { ...projet(contenu), publication: { code: 'ext-essai123', version: 1, publie: '2026-12-01T10:00:00Z' } };

@@ -77,6 +77,26 @@ test('crédits, titres des pages, fichiers cités, transition de chaque page', (
   assert.equal(m.transitionDe(h, h.pages[1]).visuel, 'fondu');
 });
 
+test('médiathèque : usages de chaque fichier, remplacement partout dans l\'histoire', () => {
+  const h = exemple();
+  const perso = '01JD0000000000000000000012';
+  h.lecture.transition = { son: 'perso', fichier: perso, visuel: 'page' };
+  h.pages[1].blocs = [{ id: 'i', type: 'image', fichier: IMAGE, alt: '', legende: '' }, { id: 'a', type: 'audio', fichier: SON, titre: '', transcription: '' }];
+  h.pages[1].transition = { son: 'perso', fichier: SON, visuel: 'aucun' };
+  const u = m.usagesFichiers(h);
+  assert.deepEqual(u.get(IMAGE), ['Couverture', 'Page 2 : image']);
+  assert.deepEqual(u.get(SON), ['Page 1 : narration', 'Page 2 : son', 'Page 2 : transition']);
+  assert.deepEqual(u.get(perso), ['Transition entre les pages']);
+  // transition « aucun » : fichier gardé mais non utilisé
+  h.lecture.transition.son = 'carillon';
+  assert.equal(m.usagesFichiers(h).has(perso), false);
+  const nouveau = '01JD0000000000000000000099';
+  assert.equal(m.remplacerFichier(h, SON, nouveau), 3);
+  assert.equal(m.usagesFichiers(h).has(SON), false);
+  assert.deepEqual(m.usagesFichiers(h).get(nouveau), ['Page 1 : narration', 'Page 2 : son', 'Page 2 : transition']);
+  assert.equal(m.remplacerFichier(h, SON, nouveau), 0);
+});
+
 test('publication : titre, au moins une page, droits ; conseils d\'accessibilité qui n\'empêchent pas de publier', () => {
   const h = exemple();
   assert.deepEqual(m.problemesPublication(h), ['Cochez « Je détiens les droits » dans la partie Publication.']);

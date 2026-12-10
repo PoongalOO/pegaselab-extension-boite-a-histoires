@@ -279,3 +279,46 @@ html.mode-ecran .menu-creation { overflow-x: hidden; overflow-y: auto; }
   .champ.case > label, .champ.case > .aide { grid-column: 2 !important; }
   .ligne-champs { flex-direction: column; align-items: stretch; }
 }
+
+/* Médiathèque : poids de l'histoire (page Poids du jeu de piste), fichiers (médiathèque d'Escape Place) */
+.mediatheque { max-width: 1040px; margin: 0 auto; }
+.mediatheque h2 { margin: 24px 0 8px; }
+.mediatheque .champ { margin-left: 0; }
+.total { margin: 0 0 8px; }
+.total .valeur { font-size: 24px; font-weight: 700; color: var(--accent-fonce); }
+.barre-poids { display: flex; height: 14px; margin: 10px 0 14px; overflow: hidden; border-radius: 7px; background: var(--bord); }
+.barre-poids .segment { width: var(--part); min-width: 2px; height: 100%; background: var(--couleur); }
+.pastille { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: var(--couleur); }
+.table-poids, .table-fichiers { width: 100%; border-collapse: collapse; font-size: 14px; }
+.table-poids th, .table-poids td, .table-fichiers th, .table-fichiers td { padding: 8px; border-bottom: 1px solid var(--bord); text-align: left; vertical-align: middle; }
+.table-poids th, .table-fichiers th { font-size: 12px; color: var(--discret); text-transform: uppercase; letter-spacing: 0.03em; }
+.table-poids { max-width: 560px; }
+.nombre { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.espace-compte progress { width: 100%; max-width: 560px; height: 14px; accent-color: var(--accent); }
+.espace-compte p { margin: 4px 0; }
+.entete-fichiers { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 24px; }
+.entete-fichiers h2 { margin: 0 auto 0 0; }
+.entete-fichiers select { width: auto; }
+.defilement { overflow-x: auto; }
+.table-fichiers tr.lourd { background: #fffaeb; }
+.nom-fichier { display: grid; gap: 2px; min-width: 200px; }
+.nom-fichier .nom { font-weight: 600; word-break: break-word; }
+.usages { font-size: 13px; color: var(--accent-fonce); }
+.etiquette-lourd { justify-self: start; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #93370d; background: #fef0c7; border-radius: 999px; padding: 0 8px; }
+.miniature { display: grid; place-items: center; width: 64px; height: 44px; border-radius: 6px; overflow: hidden; background: var(--fond); border: 1px solid var(--bord); }
+.miniature img { width: 100%; height: 100%; object-fit: cover; }
+.miniature-texte { font-size: 12px; font-weight: 600; color: var(--discret); }
+.table-fichiers .actions { flex-wrap: nowrap; gap: 6px; }
+.ligne-detail td { background: var(--fond); }
+.confirmation { border-left: 4px solid var(--rouge); padding: 4px 12px; }
+.confirmation p { margin: 4px 0; }
+.tout-afficher { margin: 10px 0; }
+.statut:empty, .conversion-depot:empty { display: none; }
+.conversion-depot { margin: 8px 0 12px; }
+.autres-fichiers { margin: 20px 0; }
+.autres-fichiers summary { cursor: pointer; font-weight: 600; color: var(--accent-fonce); min-height: 32px; }
+.fichiers-autres { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.fichiers-autres li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; border-bottom: 1px solid var(--bord); padding: 4px 0; }
+@media (max-width: 700px) {
+  .fichiers-autres li { grid-template-columns: 64px minmax(0, 1fr); }
+}

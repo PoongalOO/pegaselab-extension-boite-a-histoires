@@ -63,6 +63,19 @@ Le format dépend du navigateur de l'auteur :
   recherche par titre, code ou nom ; nouvelle histoire, aperçu, copie, suppression.
 - **Éditeur** : Couverture, Crédits, Interface, Lecture et transitions, Aperçu, Publication, Résultats, puis les pages.
   Le bouton + ajoute une page, et on glisse-dépose les pages pour changer leur ordre. L'enregistrement est automatique.
+- **Médiathèque** : elle réunit la médiathèque d'Escape Place et le poids du jeu de piste.
+  - Poids de l'histoire téléchargée par les lecteurs, réparti entre images, sons et vidéos.
+  - Espace utilisé par le compte et son quota, avec une alerte à 90 %.
+  - Fichiers de l'histoire, du plus lourd au plus léger : où chacun sert (« Couverture », « Page 3 : narration »…),
+    filtre par nature, fichiers de plus de 5 Mo signalés.
+  - « Alléger » convertit un son déjà déposé en AAC ou en Opus et le remplace partout dans l'histoire.
+  - Un fichier inutilisé se retire de l'histoire (il reste dans le compte) ou se supprime ; avant la suppression,
+    l'éditeur indique les autres histoires qui s'en servent.
+  - Dépôt de plusieurs fichiers à la fois, avec la conversion proposée pour chaque son ; ajout des fichiers des autres
+    histoires.
+
+  Les fichiers déposés mais pas encore utilisés sont notés dans le stockage privé de l'extension, et non dans
+  l'histoire : ils ne sont donc pas téléchargés avec elle.
 - **Publication** : il faut d'abord cocher « Je détiens les droits ». Des conseils d'accessibilité s'affichent (textes
   alternatifs, transcriptions), mais ils n'empêchent pas de publier. L'image de couverture sert de vignette dans
   PégaseLab. On peut aussi intégrer l'histoire dans un site (SPIP, WordPress, Moodle, iframe), la dépublier ou la

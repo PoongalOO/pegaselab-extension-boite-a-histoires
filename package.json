@@ -1,6 +1,6 @@
 {
   "name": "pegaselab-extension-boite-a-histoires",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Boîte à histoires : extension de Pégase pour écrire des histoires en pages illustrées et sonorisées (texte, image, son, vidéo), lues sur téléphone, en classe ou à la maison, même sans réseau",
   "license": "MIT",
