@@ -1,12 +1,13 @@
 // Faux Core de Pégase pour les essais dans le navigateur : une page hôte place la page de l'extension dans une iframe
 // isolée (sandbox, origine opaque, politique de sécurité stricte comme dans Pégase) et répond au pont pegase-pont/1
-// avec des projets gardés en mémoire. Option encodeurAac : faux AudioEncoder (WebCodecs) qui rend les trames d'un vrai
-// flux AAC, l'encodeur AAC manquant à Chromium sous Linux.
+// avec des projets gardés en mémoire. Chromium sous Linux encode en Opus mais pas en AAC ; option encodeurAac : faux
+// AudioEncoder (WebCodecs) qui rend les trames d'un vrai flux AAC ; option sansEncodeur : aucun AudioEncoder.
 import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright';
 
-export const ORIGINE = 'http://pegase.test';
+// localhost : contexte sécurisé, comme Pégase servi en HTTPS (WebCodecs n'existe que dans un contexte sécurisé)
+export const ORIGINE = 'http://localhost:4173';
 const RACINE = join(import.meta.dirname, '..', '..', 'build', 'extension');
 // politique des fichiers d'extension du Core (PagesController::CSP_FICHIERS)
 const CSP =
@@ -303,6 +304,7 @@ export async function ouvrir(
     medias = {},
     reduireAnimations = false,
     encodeurAac = null,
+    sansEncodeur = false,
   } = {},
 ) {
   const contexteNavigateur = await navigateur.newContext({
@@ -312,6 +314,8 @@ export async function ouvrir(
   });
   // faux encodeur AAC, dans toutes les fenêtres (l'iframe de l'extension comprise)
   if (encodeurAac) await contexteNavigateur.addInitScript(fauxEncodeurAac, encodeurAac);
+  // navigateur sans WebCodecs (ou sans aucun encodeur audio)
+  if (sansEncodeur) await contexteNavigateur.addInitScript(() => { delete window.AudioEncoder; });
   const onglet = await contexteNavigateur.newPage();
   const erreurs = [];
   // axe-core relit les feuilles de style par fetch, ce que la politique du Core interdit : ce n'est pas l'extension

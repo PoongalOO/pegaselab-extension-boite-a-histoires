@@ -128,11 +128,24 @@ export function afficherLivre(zone: HTMLElement, h: Histoire, options: OptionsLi
     for (const m of racine.querySelectorAll<HTMLMediaElement>('audio, video')) m.pause();
   }
 
+  /**
+   * Son ou vidéo que l'appareil ne sait pas lire (par exemple un son Opus sur un iPhone antérieur à iOS 17.4) : message
+   * à la place du lecteur muet
+   */
+  function surIllisible(lecteur: HTMLMediaElement, remplacer: (message: HTMLElement) => void): void {
+    lecteur.addEventListener('error', () => {
+      if (lecteur.error?.code !== MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED && lecteur.error?.code !== MediaError.MEDIA_ERR_DECODE) return;
+      remplacer(el('p', { class: 'media-illisible', role: 'note', texte: `${lecteur instanceof HTMLVideoElement ? 'Cette vidéo' : 'Ce son'} ne peut pas être lu${lecteur instanceof HTMLVideoElement ? 'e' : ''} sur cet appareil. Mettez à jour son système ou lisez l'histoire sur un autre appareil.` }));
+    });
+  }
+
   function media(id: string | null, rendu: (src: string) => HTMLElement, absent: string): HTMLElement {
     const conteneur = el('div', { class: 'media-attente' }, el('p', { class: 'discret', texte: id ? 'Chargement…' : absent }));
     if (id) {
       adresse(id).then((src) => {
-        conteneur.replaceChildren(src ? rendu(src) : el('p', { class: 'discret', texte: 'Fichier indisponible.' }));
+        const contenu = src ? rendu(src) : el('p', { class: 'discret', texte: 'Fichier indisponible.' });
+        if (contenu instanceof HTMLMediaElement) surIllisible(contenu, (message) => contenu.replaceWith(message));
+        conteneur.replaceChildren(contenu);
         conteneur.classList.remove('media-attente');
       });
     }
@@ -175,6 +188,11 @@ export function afficherLivre(zone: HTMLElement, h: Histoire, options: OptionsLi
       libelle.textContent = enCours ? 'Arrêter la lecture' : 'Écouter la page';
       b.setAttribute('aria-pressed', String(enCours));
     };
+    surIllisible(lecteur, (message) => {
+      b.replaceWith(message);
+      // lecture enchaînée : la page reste ouverte, le lecteur continue avec Suite
+      narrationEnAttente.lancer = null;
+    });
     lecteur.addEventListener('play', majBouton);
     lecteur.addEventListener('pause', majBouton);
     lecteur.addEventListener('ended', () => {

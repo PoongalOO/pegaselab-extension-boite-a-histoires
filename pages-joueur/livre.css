@@ -82,6 +82,7 @@ body.joueur .scene { min-height: 420px; }
 .bouton-narration { background: var(--livre-carte); color: var(--livre-texte); border-color: var(--livre-bouton) !important; font-weight: 600; }
 .bouton-narration[aria-pressed="true"] { background: var(--livre-bouton); color: var(--livre-bouton-texte); }
 .narration .transcription { flex-basis: 100%; }
+.media-illisible { margin: 0; padding: 8px 12px; border-left: 4px solid var(--livre-bouton); background: var(--livre-carte); color: var(--livre-texte); font-size: 0.9em; }
 
 /* Mise en page « illustration » : image en pleine page, textes en bandeau */
 .mise-illustration { position: relative; margin: -18px -16px 0; min-height: 70vh; display: flex; flex-direction: column; justify-content: flex-end; }

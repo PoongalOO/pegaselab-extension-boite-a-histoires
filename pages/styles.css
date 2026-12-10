@@ -219,7 +219,7 @@ html.mode-ecran .menu-creation { overflow-x: hidden; overflow-y: auto; }
 .droits .champ.case { grid-template-columns: auto minmax(0, 1fr); margin: 4px 0; }
 .droits .champ.case > input { grid-column: 1; }
 .droits .champ.case > label { grid-column: 2; font-weight: 600; }
-.partie > .ajout-blocs, .partie > .actions-page, .partie > details, .partie > h2, .partie > ol.elements, .partie > .alerte { max-width: 860px; margin-left: auto; margin-right: auto; }
+.partie > .ajout-blocs, .partie > .actions-page, .partie > details, .partie > h2, .partie > ol.elements, .partie > .alerte, .partie > .avertissement-webm { max-width: 860px; margin-left: auto; margin-right: auto; }
 .actions-page { justify-content: flex-end; margin-bottom: 12px; }
 
 /* Fichiers */
@@ -239,6 +239,8 @@ html.mode-ecran .menu-creation { overflow-x: hidden; overflow-y: auto; }
 .poids-son dd { margin: 0; }
 .sous-titre-panneau { margin: 4px 0 0; font-weight: 600; }
 .estimations { margin: 0; padding-left: 20px; }
+.estimations-formats { display: grid; gap: 6px; }
+.estimations-formats p { margin: 0; }
 .panneau-son progress { vertical-align: middle; width: 200px; }
 .panneau-son .ecoute { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .panneau-son .ecoute audio { flex: 1; min-width: 220px; }

@@ -1,14 +1,25 @@
 /**
- * Poids des sons : format reconnu d'après le contenu du fichier, poids lisible, poids estimé une fois converti en AAC.
+ * Poids des sons : format reconnu d'après le contenu du fichier, poids lisible, poids estimé une fois converti (AAC ou
+ * Opus).
  * Module pur, essayé par node --test.
  */
 
-/** Réglages de la conversion AAC : voix (64 kb/s, mono), musique (128 kb/s, stéréo) */
-export interface ReglageAac { id: 'voix' | 'musique'; libelle: string; debit: number; canaux: number }
-export const REGLAGES_AAC: readonly ReglageAac[] = [
-  { id: 'voix', libelle: 'Voix (64 kb/s, mono)', debit: 64000, canaux: 1 },
-  { id: 'musique', libelle: 'Musique (128 kb/s, stéréo)', debit: 128000, canaux: 2 },
+/** Format de conversion : AAC (.m4a), sinon Opus (.webm) si le navigateur ne sait pas encoder en AAC */
+export type FormatConversion = 'aac' | 'opus';
+
+/**
+ * Réglages de la conversion : voix et musique, pour chaque format. L'Opus garde la même qualité à un débit moindre
+ * (32 kb/s suffisent à une voix).
+ */
+export interface ReglageSon { id: 'voix' | 'musique'; format: FormatConversion; libelle: string; debit: number; canaux: number }
+export const REGLAGES: readonly ReglageSon[] = [
+  { id: 'voix', format: 'aac', libelle: 'Voix (64 kb/s, mono)', debit: 64000, canaux: 1 },
+  { id: 'musique', format: 'aac', libelle: 'Musique (128 kb/s, stéréo)', debit: 128000, canaux: 2 },
+  { id: 'voix', format: 'opus', libelle: 'Voix (32 kb/s, mono)', debit: 32000, canaux: 1 },
+  { id: 'musique', format: 'opus', libelle: 'Musique (96 kb/s, stéréo)', debit: 96000, canaux: 2 },
 ];
+export const reglages = (format: FormatConversion): ReglageSon[] => REGLAGES.filter((r) => r.format === format);
+export const NOM_FORMAT: Record<FormatConversion, string> = { aac: 'AAC (.m4a)', opus: 'Opus (.webm)' };
 
 /** Formats de son, et si Pégase les accepte tels quels (fichiers:medias) */
 export interface FormatSon { nom: string; accepte: boolean; aac: boolean }
@@ -49,10 +60,12 @@ export function dureeLisible(secondes: number): string {
 }
 
 /**
- * Poids estimé en AAC (.m4a) : débit × durée, plus l'en-tête du fichier (table des tailles de trames : 4 octets par
- * trame de 1024 échantillons à 48 kHz)
+ * Poids estimé une fois converti : débit × durée, plus l'enveloppe du fichier. M4A : table des tailles (4 octets par
+ * trame AAC de 1024 échantillons à 48 kHz) et en-tête ; WebM : en-tête de bloc (7 octets par trame Opus de 20 ms),
+ * grappes et en-tête.
  */
-export function poidsAac(duree: number, reglage: ReglageAac, frequence = 48000): number {
+export function poidsEstime(duree: number, reglage: ReglageSon, frequence = 48000): number {
+  if (reglage.format === 'opus') return Math.round((reglage.debit / 8) * duree + Math.ceil(duree * 50) * 7 + Math.ceil(duree / 10) * 20 + 600);
   const trames = Math.ceil((duree * frequence) / 1024);
   return Math.round((reglage.debit / 8) * duree + trames * 4 + 1200);
 }

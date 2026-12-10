@@ -90,13 +90,13 @@ test('poids lisibles et estimation AAC', () => {
   assert.equal(poids.dureeLisible(45.4), '45 s');
   assert.equal(poids.dureeLisible(192), '3 min 12 s');
   assert.equal(poids.dureeLisible(120), '2 min');
-  const voix = poids.REGLAGES_AAC[0];
+  const voix = poids.reglages('aac')[0];
   // 3 min 12 s à 64 kb/s : environ 1,5 Mo
-  const estime = poids.poidsAac(192, voix);
+  const estime = poids.poidsEstime(192, voix);
   assert.ok(estime > 1_536_000 && estime < 1_600_000, String(estime));
   // estimation proche du fichier réel (flux de référence, 1 s à 64 kb/s)
   const reel = m4a.assemblerM4a({ ...adts, debit: 64000 }).length;
-  assert.ok(Math.abs(poids.poidsAac(1, voix) - reel) / reel < 0.25, `${poids.poidsAac(1, voix)} / ${reel}`);
+  assert.ok(Math.abs(poids.poidsEstime(1, voix) - reel) / reel < 0.25, `${poids.poidsEstime(1, voix)} / ${reel}`);
   assert.equal(poids.ecart(4_200_000, 1_400_000), '−67 %');
   assert.equal(poids.ecart(100, 105), '+5 %');
 });

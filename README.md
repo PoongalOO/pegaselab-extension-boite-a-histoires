@@ -32,24 +32,30 @@ droite), sans modes de validation ni QR codes : on passe de page en page.
   page suivante s'ouvre à la fin de la narration.
 - Thèmes de l'ExpressLab (Ardoise, Lagon, Corail, Forêt, Minuit, Lavande, Éditorial, Pop) et trois tailles de texte.
 
-## Sons : conversion en AAC
+## Sons : conversion en AAC ou en Opus
 
-À chaque son déposé, l'éditeur affiche son format, son poids et sa durée, puis le **poids obtenu en AAC (.m4a)** pour
-deux réglages :
+À chaque son déposé, l'éditeur affiche son format, son poids et sa durée, puis le **poids obtenu en AAC (.m4a)** :
 
-| Réglage | Débit | Pour |
+| Réglage | AAC (.m4a) | Opus (.webm) |
 |---|---|---|
-| Voix | 64 kb/s, mono | narration, dialogues |
-| Musique | 128 kb/s, stéréo | musique, ambiances |
+| Voix : narration, dialogues | 64 kb/s, mono | 32 kb/s, mono |
+| Musique : musique, ambiances | 128 kb/s, stéréo | 96 kb/s, stéréo |
 
-La conversion se fait dans le navigateur de l'auteur, avec WebCodecs et un assemblage M4A écrit pour l'extension. Le son
-n'est envoyé à aucun service. Une fois la conversion faite, l'éditeur montre le poids réel et l'écart, et l'auteur peut
-écouter le résultat avant de choisir le fichier à déposer. Si le fichier converti est plus lourd, l'éditeur conseille de
-garder l'original.
+La conversion se fait dans le navigateur de l'auteur, avec WebCodecs et un assemblage M4A ou WebM écrit pour
+l'extension. Le son n'est envoyé à aucun service. Une fois la conversion faite, l'éditeur montre le poids réel et
+l'écart, et l'auteur peut écouter le résultat avant de choisir le fichier à déposer. Si le fichier converti est plus
+lourd, l'éditeur conseille de garder l'original.
 
-L'encodeur AAC dépend du navigateur. Il est présent dans Chrome et Edge sous Windows et macOS, et dans Safari. Il manque
-dans Firefox et dans Chrome sous Linux. Sans lui, l'éditeur l'explique et propose de déposer le fichier d'origine, si
-Pégase accepte son format (M4A, MP3, WAV ou WebM, 15 Mo au plus).
+Le format dépend du navigateur de l'auteur :
+
+- **AAC**, quand le navigateur sait l'encoder : Chrome et Edge sous Windows et macOS, Safari 26. C'est le format
+  préféré, car tous les appareils le lisent.
+- **Opus**, sinon : Firefox, Chrome et Edge sous Linux, Chromebooks. Le poids en AAC reste affiché à titre indicatif.
+  L'Opus est encore plus léger, mais les iPhone et iPad antérieurs à iOS 17.4 (mars 2024) ne le lisent pas. L'éditeur
+  le signale au moment de la conversion et dans la partie Publication. Sur ces appareils, le lecteur affiche un message
+  à la place du son.
+- **Aucune conversion**, quand le navigateur n'a pas WebCodecs : l'éditeur l'explique et propose de déposer le fichier
+  d'origine, si Pégase accepte son format (M4A, MP3, WAV ou WebM, 15 Mo au plus).
 
 ## Pages
 
@@ -84,7 +90,9 @@ npm run valider     # construction et validation seulement
 CHROMIUM=/chemin/vers/chrome npm run test:navigateur   # essais dans Chromium (faux Core)
 ```
 
-Les tests de l'assembleur M4A font lire le fichier produit par `ffprobe`, quand il est installé.
+Les tests des assembleurs M4A et WebM font lire les fichiers produits par `ffprobe` et `ffmpeg`, quand ils sont
+installés. Dans Chromium, l'essai de conversion Opus utilise le vrai encodeur du navigateur ; l'AAC, absent sous Linux,
+est essayé avec un faux encodeur qui rend les trames d'un vrai flux AAC.
 
 Publier une version : changez `version` dans le manifeste et dans `package.json`, commitez, puis poussez l'étiquette
 `vX.Y.Z`. Le workflow **Publication** construit l'archive et son empreinte SHA-256, puis crée la release.

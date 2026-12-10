@@ -148,14 +148,68 @@ async function choisirNarration(options = {}) {
   return { ...essai, panneau };
 }
 
-test('son : format, poids actuel et poids estimé en AAC ; sans encodeur AAC, le fichier d\'origine est déposé', async () => {
+/** Fichier déposé, lu dans le faux Core */
+async function octetsDeposes(onglet, id) {
+  return Buffer.from(await onglet.evaluate(async (i) => [...new Uint8Array(await window.blobsCore[i].arrayBuffer())], id));
+}
+
+/** Flux d'un fichier lu par ffprobe, ou null si ffprobe est absent */
+function sonde(octets, nom) {
+  const dossier = mkdtempSync(join(tmpdir(), 'histoires-'));
+  writeFileSync(join(dossier, nom), octets);
+  try {
+    return JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', join(dossier, nom)], { encoding: 'utf8' }));
+  } catch (erreur) {
+    if (erreur.code === 'ENOENT') return null;
+    throw erreur;
+  }
+}
+
+test('son sans encodeur AAC (Chromium sous Linux) : poids en AAC indiqué, conversion réelle en Opus, fichier .webm déposé et lu', async () => {
   const { onglet, cadre, erreurs, core, panneau } = await choisirNarration();
+  await panneau.getByRole('heading', { name: 'Convertir en Opus (.webm) ?' }).waitFor();
   assert.equal(await panneau.locator('dd').nth(1).textContent(), 'MP3');
   assert.equal(await panneau.locator('dd').nth(2).textContent(), '17 Ko');
-  assert.match(await panneau.locator('.estimations li').first().textContent(), /^Voix \(64 kb\/s, mono\) : environ 9 Ko \(−4\d %\)$/);
-  assert.match(await panneau.locator('.estimations li').nth(1).textContent(), /^Musique \(128 kb\/s, stéréo\) : environ 1[67] Ko/);
-  await panneau.getByText('Ce navigateur ne sait pas encoder en AAC').waitFor();
+  await panneau.getByText('Poids obtenu avec l\'AAC (.m4a) : non disponible dans ce navigateur').waitFor();
+  const estimations = await panneau.locator('.estimations li').allTextContents();
+  assert.match(estimations[0], /^Voix \(64 kb\/s, mono\) : environ 9 Ko \(−4\d %\)$/);
+  assert.match(estimations[1], /^Musique \(128 kb\/s, stéréo\) : environ 1[67] Ko/);
+  assert.match(estimations[2], /^Voix \(32 kb\/s, mono\) : environ 5 Ko \(−7\d %\)$/);
+  assert.match(estimations[3], /^Musique \(96 kb\/s, stéréo\) : environ 1[23] Ko/);
+  await panneau.getByText('pas par les iPhone et iPad antérieurs à iOS 17.4').waitFor();
   assert.deepEqual(await accessibilite(onglet), [], 'panneau de conversion');
+
+  // vrai encodeur Opus de Chromium
+  await panneau.getByRole('button', { name: 'Convertir : Voix (32 kb/s, mono)' }).click();
+  await panneau.getByText('Poids obtenu avec l\'Opus').waitFor();
+  assert.match(await panneau.locator('p.succes').textContent(), /^Poids obtenu avec l'Opus : [3-6] Ko au lieu de 17 Ko \(−[6-8]\d %\)\.$/);
+  await panneau.getByRole('button', { name: 'Déposer le fichier converti' }).click();
+  const lecteur = cadre.locator('.champ.fichier', { hasText: 'Son de la narration' }).locator('audio');
+  await lecteur.waitFor();
+  // fichier lu par Chromium : durée d'environ une seconde
+  await lecteur.evaluate((a) => (a.readyState >= 1 ? null : new Promise((fin, echec) => { a.onloadedmetadata = fin; a.onerror = () => echec(new Error('son illisible')); })));
+  const duree = await lecteur.evaluate((a) => a.duration);
+  assert.ok(Math.abs(duree - 1) < 0.1, `durée ${duree}`);
+  const etat = await core();
+  assert.equal(etat.fichiers[0].type, 'audio/webm');
+  const octets = await octetsDeposes(onglet, etat.fichiers[0].id);
+  assert.deepEqual([...octets.subarray(0, 4)], [0x1a, 0x45, 0xdf, 0xa3]);
+  const r = sonde(octets, 'narration.webm');
+  if (r) {
+    assert.equal(r.streams[0].codec_name, 'opus');
+    assert.equal(r.streams[0].channels, 1);
+    assert.ok(Math.abs(Number(r.format.duration) - 1) < 0.1, r.format.duration);
+  }
+  // mise en garde à la publication
+  await cadre.getByRole('button', { name: 'Publication', exact: true }).click();
+  await cadre.getByText('Un son est au format Opus (.webm)').waitFor();
+  assert.deepEqual(erreurs, []);
+});
+
+test('navigateur sans encodeur : explication, fichier d\'origine déposé', async () => {
+  const { cadre, erreurs, core, panneau } = await choisirNarration({ sansEncodeur: true });
+  await panneau.getByText('Ce navigateur ne sait pas convertir les sons').waitFor();
+  assert.equal(await panneau.getByRole('button', { name: /^Convertir/ }).count(), 0);
   await panneau.getByRole('button', { name: 'Déposer le fichier d\'origine' }).click();
   await cadre.locator('.champ.fichier', { hasText: 'Son de la narration' }).locator('audio').waitFor();
   const etat = await core();
@@ -166,6 +220,8 @@ test('son : format, poids actuel et poids estimé en AAC ; sans encodeur AAC, le
 
 test('son : conversion en AAC (faux encodeur WebCodecs), poids obtenu, fichier .m4a déposé et lisible', async () => {
   const { cadre, onglet, erreurs, core, panneau } = await choisirNarration({ encodeurAac: ENCODEUR });
+  await panneau.getByRole('heading', { name: 'Convertir en AAC (.m4a) ?' }).waitFor();
+  assert.equal(await panneau.getByText('Poids obtenu avec l\'Opus (.webm)').count(), 0, 'AAC disponible : pas d\'Opus');
   await panneau.getByRole('button', { name: 'Convertir : Musique (128 kb/s, stéréo)' }).waitFor();
   await panneau.getByRole('button', { name: 'Convertir : Voix (64 kb/s, mono)' }).click();
   await panneau.getByText('Poids obtenu avec l\'AAC').waitFor();
@@ -179,17 +235,10 @@ test('son : conversion en AAC (faux encodeur WebCodecs), poids obtenu, fichier .
   await cadre.locator('.champ.fichier', { hasText: 'Son de la narration' }).locator('audio').waitFor();
   const etat = await core();
   assert.equal(etat.fichiers[0].type, 'audio/mp4');
-  const octets = Buffer.from(await onglet.evaluate(async (id) => [...new Uint8Array(await window.blobsCore[id].arrayBuffer())], etat.fichiers[0].id));
+  const octets = await octetsDeposes(onglet, etat.fichiers[0].id);
   assert.equal(octets.subarray(4, 12).toString('latin1'), 'ftypM4A ');
-  // fichier lu par ffprobe, quand il est installé
-  try {
-    const dossier = mkdtempSync(join(tmpdir(), 'histoires-'));
-    writeFileSync(join(dossier, 'narration.m4a'), octets);
-    const sortie = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', join(dossier, 'narration.m4a')], { encoding: 'utf8' }));
-    assert.equal(sortie.streams[0].codec_name, 'aac');
-  } catch (erreur) {
-    if (erreur.code !== 'ENOENT') throw erreur;
-  }
+  const r = sonde(octets, 'narration.m4a');
+  if (r) assert.equal(r.streams[0].codec_name, 'aac');
   await cadre.getByRole('button', { name: 'Enregistrer' }).click();
   await cadre.getByText('Enregistré', { exact: true }).waitFor();
   assert.equal((await core()).projets[0].contenu.pages[0].narration.fichier, etat.fichiers[0].id);
@@ -290,6 +339,17 @@ test('résultats : compteurs anonymes de l\'auteur, permission refusée', async 
   await cadre.getByRole('button', { name: 'Résultats', exact: true }).click();
   await cadre.getByText('n\'a pas accordé à l\'extension la lecture des résultats').waitFor();
   assert.deepEqual(erreurs, []);
+});
+
+test('joueur : son que l\'appareil ne sait pas lire, message à la place du bouton', async () => {
+  const contenu = histoire({ narrationAuto: false });
+  contenu.pages[0].narration = { fichier: NARRATION, transcription: '' };
+  const { cadre, erreurs } = await ouvrir(navigateur, { page: 'joueur', parcours: { titre: contenu.titre, contenu }, medias: { [NARRATION]: 'data:audio/webm;base64,AAAAAAAAAAAAAAAA' } });
+  await cadre.getByRole('button', { name: 'Commencer la lecture' }).click();
+  await cadre.getByText('Ce son ne peut pas être lu sur cet appareil.').waitFor();
+  assert.equal(await cadre.getByRole('button', { name: 'Écouter la page' }).count(), 0);
+  // le chargement échoué peut être signalé dans la console : ce n'est pas une erreur de l'extension
+  assert.deepEqual(erreurs.filter((e) => !/Failed to load|MEDIA_ERR|ERR_FILE/.test(e)), []);
 });
 
 test('joueur : appareil réglé pour réduire les animations, aucun effet visuel', async () => {

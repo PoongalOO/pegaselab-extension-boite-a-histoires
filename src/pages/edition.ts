@@ -1,13 +1,15 @@
 import { ErreurPegase, type Projet, type Publication } from '@pegase/extension-sdk';
-import { aacPossible, convertirEnAac, dureeSon } from '../audio/aac.js';
-import { dureeLisible, ecart, formatSon, MEDIA_MAXIMUM, poidsAac, poidsLisible, REGLAGES_AAC, type ReglageAac } from '../audio/poids.js';
+import { convertir, dureeSon, encodagePossible } from '../audio/conversion.js';
+import {
+  dureeLisible, ecart, formatSon, MEDIA_MAXIMUM, NOM_FORMAT, poidsEstime, poidsLisible, REGLAGES, reglages, type FormatConversion, type ReglageSon,
+} from '../audio/poids.js';
 import {
   bouton, boutonIcone, boutonSupprimer, champListe, champTexte, champZone, demarrer, el, expliquer, icone, noeuds, p, principal,
 } from '../commun.js';
 import { blocIntegration } from '../integration.js';
 import { afficherLivre, type Livre } from '../livre.js';
 import {
-  conseils, LIMITES, MISES, nouveauBloc, nouvellePage, normaliser, problemesPublication, SONS, TAILLES, THEMES, titrePage,
+  conseils, fichiersCites, LIMITES, MISES, nouveauBloc, nouvellePage, normaliser, problemesPublication, SONS, TAILLES, THEMES, titrePage,
   VISUELS, type Bloc, type Histoire, type Page, type Transition, type TypeBloc,
 } from '../modele.js';
 import { compter } from '../resultats.js';
@@ -223,72 +225,79 @@ async function deposer(fichier: Blob, sortie: HTMLElement): Promise<string | nul
 }
 
 /**
- * Panneau de conversion d'un son : format et poids du fichier choisi, poids estimé en AAC pour chaque réglage,
- * conversion dans le navigateur, puis poids obtenu ; l'auteur choisit le fichier à déposer. Rend le fichier choisi,
- * ou null si l'auteur abandonne.
+ * Panneau de conversion d'un son : format et poids du fichier choisi, poids estimé en AAC (.m4a) pour chaque réglage,
+ * conversion dans le navigateur, puis poids obtenu ; l'auteur choisit le fichier à déposer. Sans encodeur AAC, la
+ * conversion se fait en Opus (.webm), avec ses poids estimés et la mise en garde sur les anciens iPhone et iPad. Rend
+ * le fichier choisi, ou null si l'auteur abandonne.
  */
 function panneauSon(fichier: File, sortie: HTMLElement): Promise<Blob | null> {
   return new Promise((rendre) => {
     (async () => {
       const debut = new Uint8Array(await fichier.slice(0, 16).arrayBuffer());
       const format = formatSon(debut, fichier.name);
-      const titre = el('h3', { texte: 'Convertir en AAC (.m4a) ?' });
+      const titre = el('h3', { texte: 'Convertir le son ?' });
       const infos = el('dl', { class: 'poids-son' },
         el('dt', { texte: 'Fichier choisi' }), el('dd', { texte: fichier.name || 'son' }),
         el('dt', { texte: 'Format actuel' }), el('dd', { texte: format.nom }),
         el('dt', { texte: 'Poids actuel' }), el('dd', {}, el('strong', { texte: poidsLisible(fichier.size) })));
       const duree = el('dd', { texte: 'Calcul…' });
       infos.append(el('dt', { texte: 'Durée' }), duree);
-      const estimation = el('ul', { class: 'estimations' });
+      const estimations = el('div', { class: 'estimations-formats' });
       const actions = el('div', { class: 'actions' });
       const resultat = el('div', { role: 'status' });
       const panneau = el('div', { class: 'panneau-son', role: 'group', 'aria-label': 'Conversion du son' }, titre, infos,
-        el('p', { class: 'aide', texte: 'L\'AAC garde une très bonne qualité pour un poids bien moindre : l\'histoire se télécharge plus vite et prend moins de place sur les tablettes. La conversion se fait dans ce navigateur ; le son n\'est envoyé nulle part ailleurs.' }),
-        el('p', { class: 'sous-titre-panneau', texte: 'Poids obtenu avec l\'AAC (.m4a)' }), estimation, actions, resultat);
+        el('p', { class: 'aide', texte: 'Converti, le son garde une très bonne qualité pour un poids bien moindre : l\'histoire se télécharge plus vite et prend moins de place sur les tablettes. La conversion se fait dans ce navigateur ; le son n\'est envoyé nulle part ailleurs.' }),
+        estimations, actions, resultat);
       sortie.replaceChildren(panneau);
-
-      const garder = bouton(format.accepte ? 'Garder le fichier d\'origine' : 'Annuler', () => rendre(format.accepte ? fichier : null), 'secondaire');
       const annuler = bouton('Annuler', () => { sortie.replaceChildren(); rendre(null); }, 'clair');
+      const origineDeposable = format.accepte && fichier.size <= MEDIA_MAXIMUM;
 
       const secondes = await dureeSon(fichier);
       duree.textContent = secondes === null ? 'inconnue (le navigateur ne sait pas lire ce son)' : dureeLisible(secondes);
-      const possibles = await Promise.all(REGLAGES_AAC.map(async (r) => [r, await aacPossible(r)] as const));
-      const disponible = secondes !== null && possibles.some(([, f]) => f);
+      const possibles = await Promise.all(REGLAGES.map(async (r) => [r, secondes !== null && await encodagePossible(r) !== null] as const));
+      const aac = possibles.some(([r, ok]) => ok && r.format === 'aac');
+      const opus = possibles.some(([r, ok]) => ok && r.format === 'opus');
+      // AAC de préférence (lu partout) ; Opus si le navigateur ne sait pas encoder en AAC
+      const choisi: FormatConversion | null = aac ? 'aac' : opus ? 'opus' : null;
+      if (choisi) titre.textContent = `Convertir en ${NOM_FORMAT[choisi]} ?`;
 
-      for (const [reglage] of possibles) {
-        estimation.append(el('li', {}, el('strong', { texte: reglage.libelle }), ' : ',
-          secondes === null ? 'inconnu' : `environ ${poidsLisible(poidsAac(secondes, reglage))} (${ecart(fichier.size, poidsAac(secondes, reglage))})`));
-      }
-      if (format.aac && format.accepte) {
-        estimation.append(el('li', { class: 'discret', texte: 'Ce fichier est déjà en AAC (.m4a) : le convertir de nouveau baisserait sa qualité, sauf s\'il est encodé à un débit plus élevé.' }));
-      }
+      const listeEstimations = (f: FormatConversion) => el('ul', { class: 'estimations' }, ...reglages(f).map((reglage) => el('li', {},
+        el('strong', { texte: reglage.libelle }), ' : ',
+        secondes === null ? 'inconnu' : `environ ${poidsLisible(poidsEstime(secondes, reglage))} (${ecart(fichier.size, poidsEstime(secondes, reglage))})`)));
+      estimations.replaceChildren(...noeuds(
+        el('p', { class: 'sous-titre-panneau', texte: `Poids obtenu avec l'AAC (.m4a)${!aac && secondes !== null ? ' : non disponible dans ce navigateur' : ''}` }),
+        listeEstimations('aac'),
+        format.aac && format.accepte ? el('p', { class: 'discret', texte: 'Ce fichier est déjà en AAC (.m4a) : le convertir de nouveau baisserait sa qualité, sauf s\'il est encodé à un débit plus élevé.' }) : null,
+        choisi === 'opus' ? el('p', { class: 'sous-titre-panneau', texte: 'Poids obtenu avec l\'Opus (.webm)' }) : null,
+        choisi === 'opus' ? listeEstimations('opus') : null,
+        choisi === 'opus' ? el('p', { class: 'information', texte: 'Ce navigateur ne sait pas encoder en AAC, mais il sait encoder en Opus, encore plus léger. L\'Opus est lu par Chrome, Edge, Firefox, Android et Safari récent, mais pas par les iPhone et iPad antérieurs à iOS 17.4 (mars 2024). Si vos lecteurs en ont, convertissez plutôt en AAC depuis Chrome ou Edge sous Windows ou macOS.' }) : null));
 
-      if (!disponible) {
+      if (!choisi) {
         resultat.replaceChildren(el('p', { class: 'information', texte: secondes === null
           ? 'Ce navigateur ne sait pas lire ce son : il ne peut pas le convertir.'
-          : 'Ce navigateur ne sait pas encoder en AAC (Firefox, Chrome sous Linux…). Ouvrez l\'éditeur dans Chrome ou Edge sous Windows ou macOS, ou dans Safari, pour convertir ce son.' }));
+          : 'Ce navigateur ne sait pas convertir les sons. Ouvrez l\'éditeur dans Chrome, Edge, Firefox ou Safari récent pour convertir ce son.' }));
         if (!format.accepte) resultat.append(el('p', { class: 'alerte', texte: `Pégase n'accepte pas le format ${format.nom} : convertissez le son en M4A, MP3 ou WAV avant de le déposer.` }));
         else if (fichier.size > MEDIA_MAXIMUM) resultat.append(el('p', { class: 'alerte', texte: `Ce fichier dépasse ${poidsLisible(MEDIA_MAXIMUM)}, la limite de Pégase pour un son.` }));
-        actions.replaceChildren(...noeuds(format.accepte && fichier.size <= MEDIA_MAXIMUM ? bouton('Déposer le fichier d\'origine', () => rendre(fichier), 'principal') : null, annuler));
+        actions.replaceChildren(...noeuds(origineDeposable ? bouton('Déposer le fichier d\'origine', () => rendre(fichier), 'principal') : null, annuler));
         return;
       }
 
-      const convertir = async (reglage: ReglageAac) => {
+      const convertirSon = async (reglage: ReglageSon) => {
         const barre = el('progress', { max: '100', value: '0' });
         actions.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-        resultat.replaceChildren(el('p', {}, `Conversion (${reglage.libelle})… `, barre));
+        resultat.replaceChildren(el('p', {}, `Conversion (${NOM_FORMAT[reglage.format]}, ${reglage.libelle})… `, barre));
         try {
-          const converti = await convertirEnAac(fichier, reglage, (a) => { barre.value = Math.round(a * 100); });
+          const converti = await convertir(fichier, reglage, (a) => { barre.value = Math.round(a * 100); });
           const plusLourd = converti.size >= fichier.size;
           resultat.replaceChildren(el('p', { class: plusLourd ? 'information' : 'succes' },
-            'Poids obtenu avec l\'AAC : ', el('strong', { texte: poidsLisible(converti.size) }),
+            `Poids obtenu avec ${reglage.format === 'aac' ? 'l\'AAC' : 'l\'Opus'} : `, el('strong', { texte: poidsLisible(converti.size) }),
             ` au lieu de ${poidsLisible(fichier.size)} (${ecart(fichier.size, converti.size)}).`,
             plusLourd ? ' Le fichier converti est plus lourd : gardez plutôt l\'original.' : ''));
           const ecouter = el('audio', { controls: true, src: URL.createObjectURL(converti) });
           resultat.append(el('div', { class: 'ecoute' }, el('span', { class: 'discret', texte: 'Écoutez le résultat :' }), ecouter));
           actions.replaceChildren(...noeuds(
             converti.size <= MEDIA_MAXIMUM ? bouton('Déposer le fichier converti', () => rendre(converti), plusLourd ? 'secondaire' : 'principal', undefined, 'convertir') : null,
-            format.accepte && fichier.size <= MEDIA_MAXIMUM ? bouton('Déposer le fichier d\'origine', () => rendre(fichier), plusLourd ? 'principal' : 'secondaire') : null,
+            origineDeposable ? bouton('Déposer le fichier d\'origine', () => rendre(fichier), plusLourd ? 'principal' : 'secondaire') : null,
             annuler));
         } catch (erreur) {
           resultat.replaceChildren(el('p', { class: 'alerte', texte: `La conversion a échoué : ${erreur instanceof Error ? erreur.message : String(erreur)}${format.accepte ? ' Le fichier d\'origine peut être déposé tel quel.' : ''}` }));
@@ -296,8 +305,8 @@ function panneauSon(fichier: File, sortie: HTMLElement): Promise<Blob | null> {
         }
       };
       actions.replaceChildren(...noeuds(
-        ...possibles.filter(([, f]) => f).map(([r]) => bouton(`Convertir : ${r.libelle}`, () => { convertir(r); }, r.id === 'voix' ? 'principal' : 'secondaire', undefined, 'convertir')),
-        format.accepte && fichier.size <= MEDIA_MAXIMUM ? garder : null,
+        ...possibles.filter(([r, ok]) => ok && r.format === choisi).map(([r]) => bouton(`Convertir : ${r.libelle}`, () => { convertirSon(r); }, r.id === 'voix' ? 'principal' : 'secondaire', undefined, 'convertir')),
+        origineDeposable ? bouton('Garder le fichier d\'origine', () => rendre(fichier), 'secondaire') : null,
         annuler));
     })().catch((erreur) => {
       sortie.replaceChildren(el('p', { class: 'alerte', texte: expliquer(erreur) }));
@@ -490,6 +499,7 @@ const ONGLET: Record<Onglet, () => Node[]> = {
         caseACocher('Je détiens les droits sur les textes, images, sons et vidéos de cette histoire, ou l\'autorisation de leurs auteurs.', h.droits, (v) => { h.droits = v; afficherOnglet(); }),
         el('p', { class: 'aide', texte: 'Publiée, l\'histoire peut être lue par toute personne qui connaît son code. Pour des élèves, recueillez l\'autorisation des familles avant de publier leurs voix, leurs dessins ou leurs photos.' })),
       problemes.length ? el('ul', { class: 'alerte' }, ...problemes.map((t) => el('li', { texte: t }))) : el('p', { class: 'succes', texte: 'L\'histoire est prête à être publiée.' }),
+      sonsWebm(),
       astuces.length ? el('details', { class: 'conseils' }, el('summary', { texte: `Conseils (${astuces.length})` }), el('ul', {}, ...astuces.map((t) => el('li', { texte: t })))) : null,
       publier, sortie,
     ];
@@ -538,6 +548,18 @@ const ONGLET: Record<Onglet, () => Node[]> = {
     el('p', { class: 'discret centre', texte: 'Les modifications sont enregistrées automatiquement quelques secondes après chaque changement.' })),
 };
 let apercuDepart = 0;
+
+/** Sons WebM (Opus) de l'histoire : mise en garde pour les anciens iPhone et iPad (liste des fichiers déposés) */
+function sonsWebm(): HTMLElement {
+  const zoneAvertissement = el('div', { class: 'avertissement-webm' });
+  const cites = new Set(fichiersCites(h));
+  p.fichiers.lister().then((fichiers) => {
+    const n = fichiers.filter((f) => f.type === 'audio/webm' && cites.has(f.id)).length;
+    if (!n) return;
+    zoneAvertissement.replaceChildren(el('p', { class: 'information', texte: `${n === 1 ? 'Un son est' : `${n} sons sont`} au format Opus (.webm) : ${n === 1 ? 'il n\'est pas lu' : 'ils ne sont pas lus'} par les iPhone et iPad antérieurs à iOS 17.4 (mars 2024). Le lecteur y affiche un message à la place. Pour ces appareils, déposez ${n === 1 ? 'ce son' : 'ces sons'} en AAC (.m4a) ou en MP3.` }));
+  }).catch(() => undefined);
+  return zoneAvertissement;
+}
 
 async function chargerResultats(sortie: HTMLElement): Promise<void> {
   if (!projet.publication) {

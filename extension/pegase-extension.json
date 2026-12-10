@@ -4,7 +4,7 @@
   "id": "poongaloo/boite-a-histoires",
   "nom": "Boîte à histoires",
   "description": "Écrire des histoires en pages illustrées et sonorisées (texte, image, son, vidéo) : couverture et crédits, narration de chaque page, transition sonore ou visuelle entre les pages, sons convertis en AAC pour alléger l'histoire. Lues dans le lecteur de Pégase et dans PégaseLab, même sans réseau.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "auteurs": [
     {
       "nom": "PoongalOO",
