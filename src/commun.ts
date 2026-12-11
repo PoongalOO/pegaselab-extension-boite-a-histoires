@@ -40,7 +40,7 @@ export function expliquer(erreur: unknown): string {
     case 'extension_inactive': return 'L\'extension a été désactivée.';
     case 'conflit': return 'L\'histoire a été modifiée ailleurs (autre onglet ?) : rechargez la page.';
     case 'annule_par_utilisateur': return 'Action annulée.';
-    case 'introuvable': return 'Introuvable.';
+    case 'introuvable': return erreur.message || 'Introuvable.';
     case 'quota_depasse': return 'Votre espace de stockage est plein : supprimez des fichiers ou des histoires.';
     case 'trop_volumineux': return 'Fichier trop volumineux pour Pégase.';
     case 'invalide': return erreur.message || 'Ce fichier n\'est pas accepté par Pégase.';
