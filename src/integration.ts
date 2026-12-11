@@ -52,14 +52,21 @@ async function copier(champ: HTMLTextAreaElement): Promise<boolean> {
 
 /**
  * Intégration web du parcours publié (Pégase 1.55.0, SDK 0.10.0) : case pour permettre son intégration dans d'autres
- * sites, codes à copier quand elle est choisie, parties lancées depuis ces sites. Rien pour un parcours non publié ou
- * retiré. Le Core demande confirmation de chaque choix.
+ * sites, codes à copier quand elle est choisie, parties lancées depuis ces sites. Pour un parcours non publié ou
+ * retiré, une explication. Le Core demande confirmation de chaque choix.
  */
 export function blocIntegration(options: OptionsIntegration): HTMLElement | null {
   const { pegase, projet, publication, nom } = options;
   const titre = options.niveau === 2 ? 'h2' : 'h3';
   const sousTitre = options.niveau === 2 ? 'h3' : 'h4';
-  if (!publication || publication.retrait) return null;
+  if (!publication || publication.retrait) {
+    // pas encore publié, ou retiré : l'intégration est expliquée plutôt que cachée
+    return element('div', { class: 'integration' },
+      element(titre, {}, 'Intégration web'),
+      element('p', { class: 'integration-statut' }, publication
+        ? 'Retiré du lecteur : publiez de nouveau pour pouvoir l\'intégrer dans d\'autres sites.'
+        : 'Après la publication, une case permettra de l\'intégrer dans d\'autres sites (SPIP, WordPress, Moodle, ENT, iframe).'));
+  }
   const actif = publication.integration_web === true;
   const e = options.feminin ? 'e' : '';
   const statut = element('p', { role: 'status', class: 'integration-statut' });
