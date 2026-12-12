@@ -401,6 +401,25 @@ const ONGLET: Record<Onglet, () => Node[]> = {
   },
 
   publication: () => {
+    /**
+     * Histoire publiée : QR code « Télécharger dans PégaseLab » (Pégase 1.65.0, qr_telechargement) et page des QR codes
+     * à imprimer, ouverte dans un nouvel onglet par Pégase
+     */
+    const qrCodes = (publication: Publication): HTMLElement | null => {
+      if (!publication.qr_telechargement && !publication.codes_qr) return null;
+      const imprimer = publication.codes_qr
+        ? bouton('Imprimer ses QR codes', () => { p.ouvrirLien(publication.codes_qr!); }, 'secondaire', undefined, 'imprimer')
+        : null;
+      if (imprimer) imprimer.id = 'imprimer-qr-codes';
+      return el('div', { class: 'qr-codes' }, ...noeuds(
+        publication.qr_telechargement ? el('figure', { class: 'qr-telechargement' },
+          el('img', { src: publication.qr_telechargement, alt: `QR code de téléchargement de l'histoire ${publication.code} dans PégaseLab`, width: '190', height: '221' })) : null,
+        el('div', {},
+          el('h2', { texte: 'Télécharger dans PégaseLab' }),
+          el('p', { texte: 'Ce QR code, à afficher en classe ou à distribuer aux familles, télécharge l\'histoire dans l\'application PégaseLab (bouton +, « Scanner un QR code ») : elle se lit ensuite même sans réseau. Scanné par l\'appareil photo d\'un téléphone sans PégaseLab, il ouvre l\'histoire dans le lecteur web.' }),
+          publication.qr_telechargement ? el('p', {}, el('a', { href: `${publication.qr_telechargement}?telecharger=1`, download: `pegaselab-${publication.code}.svg`, texte: 'Télécharger l\'image (SVG)' })) : null,
+          imprimer)));
+    };
     const problemes = problemesPublication(h);
     const astuces = conseils(h);
     const sortie = el('div', { role: 'status' });
@@ -420,7 +439,8 @@ const ONGLET: Record<Onglet, () => Node[]> = {
       blocs.push(el('div', { class: 'publication' },
         el('p', {}, 'Code de l\'histoire : ', el('code', { texte: publication.code })),
         el('p', { class: 'discret', texte: `Publiée le ${new Date(publication.publie).toLocaleString('fr-FR')}. Après chaque modification, publiez de nouveau : le code ne change pas.` }),
-        el('p', { texte: 'Les lecteurs ouvrent l\'histoire dans le lecteur de Pégase ou dans PégaseLab avec ce code. Une fois téléchargée, elle se lit sans réseau.' })));
+        el('p', { texte: 'Les lecteurs ouvrent l\'histoire dans le lecteur de Pégase ou dans PégaseLab avec ce code. Une fois téléchargée, elle se lit sans réseau.' })),
+        qrCodes(publication));
     } else if (publication?.retrait) {
       blocs.push(el('div', { class: 'publication retrait' },
         el('p', {}, el('strong', { texte: publication.retrait === 'desinstalle' ? 'Histoire désinstallée des mobiles' : 'Histoire dépubliée' }), ' (code ', el('code', { texte: publication.code }), ').'),

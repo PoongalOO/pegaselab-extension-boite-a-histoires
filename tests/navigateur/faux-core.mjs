@@ -24,6 +24,8 @@ function hote() {
   const etat = (window.etatCore = {
     navigations: [],
     titres: [],
+    // liens ouverts par ouvrirLien (le vrai Core demande confirmation puis ouvre un onglet)
+    liens: [],
     suppressionAcceptee: true,
     conflit: false,
     // délai des réponses aux listes, en millisecondes (le vrai Core répond en réseau)
@@ -120,6 +122,7 @@ function hote() {
         publie: maintenant(),
         adresse: 'http://pegase.test/extensions/joueur/ext-essai123',
         codes_qr: 'http://pegase.test/extensions/parcours/ext-essai123/codes',
+        qr_telechargement: `${location.origin}/lecteur/api/qrcode/ext-essai123`,
         vignette: vignette ?? null,
       };
       return projet.publication;
@@ -256,6 +259,7 @@ function hote() {
     if (m.type === 'signal') {
       if (m.signal === 'pret') repondre({ type: 'notification', nom: 'contexte', donnees: contexte });
       if (m.signal === 'titre') etat.titres.push(m.texte);
+      if (m.signal === 'lien') etat.liens.push(m.adresse);
       if (m.signal === 'naviguer') {
         etat.navigations.push({ page: m.page, parametre: m.parametre ?? null });
         window.ouvrirPage(m.page, m.parametre ?? null);
@@ -319,6 +323,8 @@ export async function ouvrir(
   await onglet.route(`${ORIGINE}/**`, (route) => {
     const chemin = new URL(route.request().url()).pathname;
     if (chemin === '/') return route.fulfill({ contentType: 'text/html', body: PAGE_HOTE });
+    // QR code « Télécharger dans PégaseLab » servi par Pégase (1.65.0)
+    if (chemin.startsWith('/lecteur/api/qrcode/')) return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 221"><rect width="190" height="221" fill="#fff"/><rect x="20" y="20" width="150" height="150"/></svg>' });
     if (!chemin.startsWith('/ext/') || chemin.includes('..')) return route.fulfill({ status: 404 });
     try {
       const corps = readFileSync(join(RACINE, chemin.slice(5)));

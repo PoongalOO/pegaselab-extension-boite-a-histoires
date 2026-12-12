@@ -133,6 +133,12 @@ button.petit { padding: 4px 10px; font-size: 14px; }
 .publication { border-left: 4px solid var(--accent); padding: 4px 12px; margin: 16px auto 0; max-width: 860px; }
 .publication code { font-size: 20px; color: var(--rouge); }
 .publication.retrait { border-left-color: var(--discret); }
+.qr-codes { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; margin: 16px auto 0; max-width: 860px; }
+.qr-codes figure { margin: 0; }
+.qr-codes img { display: block; width: 190px; height: auto; }
+.qr-codes > div { flex: 1; min-width: 240px; }
+.qr-codes h2 { margin: 0 0 6px; font-size: 17px; }
+.qr-codes h2 + p { margin-top: 0; }
 .retirer { margin: 24px auto 0; max-width: 860px; padding-top: 16px; border-top: 1px solid var(--bord); }
 .retirer h2 { margin: 0 0 8px; }
 .actions-retrait { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
