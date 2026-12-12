@@ -1,8 +1,7 @@
-import type { Fichier } from '@pegase/extension-sdk';
-import { MEDIA_MAXIMUM, poidsLisible } from '../audio/poids.js';
+import { ErreurPegase, type Fichier } from '@pegase/extension-sdk';
+import { MEDIA_MAXIMUM, poidsLisible } from '../poids.js';
 import { bouton, el, expliquer, noeuds, p } from '../commun.js';
 import { fichiersCites, normaliser, remplacerFichier, usagesFichiers, type Histoire } from '../modele.js';
-import { panneauSon } from './panneau-son.js';
 
 /**
  * Médiathèque d'une histoire : réunit la médiathèque de l'escape (Escape Place) et le poids du parcours (jeu de piste).
@@ -138,35 +137,30 @@ export function vueMediatheque(o: OptionsMediatheque): HTMLElement {
     return cadre;
   }
 
-  /** Dépôt de plusieurs fichiers ; pour chaque son, le panneau de conversion */
-  const zoneConversion = el('div', { class: 'conversion-depot' });
+  /** Dépôt de plusieurs fichiers ; pour chaque son, la fenêtre de conversion de Pégase (1.64.0) */
   const depot = el('input', { id: 'mediatheque-depot', type: 'file', multiple: true, accept: ACCEPTE, 'aria-describedby': 'mediatheque-aide' });
   depot.addEventListener('change', async () => {
     const liste = [...(depot.files ?? [])];
     depot.value = '';
     let deposes = 0;
     for (const [i, fichier] of liste.entries()) {
-      let envoi: Blob | null = fichier;
-      if (fichier.type.startsWith('audio/') || /\.(mp3|m4a|wav|webm|ogg|flac|aac|aiff?)$/i.test(fichier.name)) {
-        annoncer(`Son ${i + 1} sur ${liste.length} : « ${fichier.name} ».`);
-        envoi = await panneauSon(fichier, zoneConversion);
-        if (!envoi) continue;
-      } else if (fichier.size > MEDIA_MAXIMUM && !fichier.type.startsWith('image/')) {
+      const son = fichier.type.startsWith('audio/') || /\.(mp3|m4a|wav|ogg|flac|aac|aiff?)$/i.test(fichier.name);
+      if (!son && fichier.size > MEDIA_MAXIMUM && !fichier.type.startsWith('image/')) {
         annoncer(`« ${fichier.name} » pèse ${poidsLisible(fichier.size)} : Pégase accepte ${poidsLisible(MEDIA_MAXIMUM)} au plus.`, true);
         continue;
       }
-      annoncer(`Dépôt ${i + 1} sur ${liste.length} : « ${fichier.name} »…`);
+      annoncer(son ? `Son ${i + 1} sur ${liste.length} : « ${fichier.name} », conversion proposée par Pégase…` : `Dépôt ${i + 1} sur ${liste.length} : « ${fichier.name} »…`);
       try {
-        const depose = await p.fichiers.deposer(envoi);
+        const depose = await p.fichiers.deposer(fichier, { alleger: son });
         rattaches.rattacher(depose.id);
         deposes++;
       } catch (erreur) {
+        // son abandonné dans la fenêtre de conversion : fichier suivant
+        if (erreur instanceof ErreurPegase && erreur.code === 'annule_par_utilisateur') continue;
         annoncer(`« ${fichier.name} » : ${expliquer(erreur)}`, true);
-        zoneConversion.replaceChildren();
         await charger();
         return;
       }
-      zoneConversion.replaceChildren();
     }
     await charger();
     majEspace();
@@ -174,20 +168,25 @@ export function vueMediatheque(o: OptionsMediatheque): HTMLElement {
     document.getElementById('mediatheque-depot')?.focus();
   });
 
-  /** Son allégé : conversion, dépôt, remplacement partout dans l'histoire */
+  /**
+   * Son allégé : fenêtre de conversion de Pégase (1.64.0), dépôt, remplacement partout dans l'histoire. Si l'auteur
+   * garde l'original, Pégase le dépose de nouveau : ce double est supprimé, rien ne change.
+   */
   async function alleger(f: Fichier, zone: HTMLElement): Promise<void> {
     try {
       annoncer(`Lecture de « ${nomDe(f)} »…`);
       const contenu = await p.fichiers.lire(f.id);
       const son = new File([contenu], f.nom || 'son', { type: contenu.type || f.type });
+      zone.replaceChildren(el('p', { class: 'discret', texte: 'Conversion proposée par Pégase…' }));
       annoncer('');
-      const envoi = await panneauSon(son, zone);
-      if (!envoi || envoi === son) {
+      const depose = await p.fichiers.deposer(son, { alleger: true });
+      if (depose.id === f.id || (depose.taille === f.taille && depose.type === f.type)) {
+        if (depose.id !== f.id) await p.fichiers.supprimer(depose.id).catch(() => null);
         aAlleger = null;
         dessiner();
+        annoncer(`« ${nomDe(f)} » gardé tel quel.`);
         return;
       }
-      const depose = await p.fichiers.deposer(envoi);
       const n = remplacerFichier(h, f.id, depose.id);
       rattaches.rattacher(depose.id);
       rattaches.rattacher(f.id);
@@ -199,7 +198,7 @@ export function vueMediatheque(o: OptionsMediatheque): HTMLElement {
     } catch (erreur) {
       aAlleger = null;
       dessiner();
-      annoncer(expliquer(erreur), true);
+      if (!(erreur instanceof ErreurPegase && erreur.code === 'annule_par_utilisateur')) annoncer(expliquer(erreur), true);
     }
   }
 
@@ -343,7 +342,6 @@ export function vueMediatheque(o: OptionsMediatheque): HTMLElement {
       espace,
       el('h2', { texte: 'Déposer des fichiers' }),
       el('div', { class: 'champ' }, el('label', { for: 'mediatheque-depot', texte: 'Images, sons et vidéos' }), depot),
-      zoneConversion,
       statut,
       el('div', { class: 'entete-fichiers' },
         el('h2', { texte: `Fichiers de l'histoire (${siens.length})` }),

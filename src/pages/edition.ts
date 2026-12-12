@@ -1,5 +1,5 @@
 import { ErreurPegase, type Projet, type Publication } from '@pegase/extension-sdk';
-import { MEDIA_MAXIMUM, poidsLisible } from '../audio/poids.js';
+import { MEDIA_MAXIMUM, poidsLisible } from '../poids.js';
 import {
   bouton, boutonIcone, boutonSupprimer, champListe, champTexte, champZone, demarrer, el, expliquer, icone, noeuds, p, principal,
 } from '../commun.js';
@@ -11,7 +11,6 @@ import {
 } from '../modele.js';
 import { compter } from '../resultats.js';
 import { chargerRattaches, vueMediatheque } from './mediatheque.js';
-import { panneauSon } from './panneau-son.js';
 import { deverrouillerAudio, jouerSon } from '../transitions.js';
 
 /**
@@ -212,21 +211,24 @@ function apercuFichier(nature: Nature, id: string): HTMLElement {
   return zoneApercu;
 }
 
-async function deposer(fichier: Blob, sortie: HTMLElement): Promise<string | null> {
+/** Dépôt avec suivi de l'envoi ; son : Pégase propose d'abord de l'alléger (fenêtre de conversion commune, 1.64.0) */
+async function deposer(fichier: Blob, sortie: HTMLElement, alleger = false): Promise<string | null> {
   const barre = el('progress', { max: '100', value: '0' });
-  sortie.replaceChildren(el('p', {}, 'Envoi du fichier… ', barre));
+  sortie.replaceChildren(el('p', {}, alleger ? 'Conversion proposée par Pégase, puis envoi… ' : 'Envoi du fichier… ', barre));
   try {
-    const depot = await p.fichiers.deposer(fichier, { progression: (envoye, total) => { barre.value = total ? Math.round((envoye / total) * 100) : 0; } });
+    const depot = await p.fichiers.deposer(fichier, { alleger, progression: (envoye, total) => { barre.value = total ? Math.round((envoye / total) * 100) : 0; } });
     sortie.replaceChildren();
     rattaches.rattacher(depot.id);
     return depot.id;
   } catch (erreur) {
-    sortie.replaceChildren(el('p', { class: 'alerte', texte: expliquer(erreur) }));
+    // conversion abandonnée : rien de déposé, rien à signaler
+    if (erreur instanceof ErreurPegase && erreur.code === 'annule_par_utilisateur') sortie.replaceChildren();
+    else sortie.replaceChildren(el('p', { class: 'alerte', texte: expliquer(erreur) }));
     return null;
   }
 }
 
-/** Choix d'un fichier : aperçu du fichier déposé, Choisir / Remplacer, Retirer ; panneau de conversion pour un son */
+/** Choix d'un fichier : aperçu du fichier déposé, Choisir / Remplacer, Retirer ; un son est proposé à l'allègement par Pégase */
 function choixFichier(nature: Nature, etiquette: string, valeur: string | null, changerFichier: (id: string | null) => void): HTMLElement {
   const sortie = el('div', { class: 'sortie-fichier' });
   const entree = el('input', { type: 'file', accept: ACCEPTE[nature], class: 'visuellement-cache', tabindex: '-1', 'aria-hidden': 'true' });
@@ -237,15 +239,11 @@ function choixFichier(nature: Nature, etiquette: string, valeur: string | null, 
     const fichier = entree.files?.[0];
     entree.value = '';
     if (!fichier) return;
-    let envoi: Blob | null = fichier;
-    if (nature === 'audio') {
-      envoi = await panneauSon(fichier, sortie);
-    } else if (nature === 'video' && fichier.size > MEDIA_MAXIMUM) {
+    if (nature === 'video' && fichier.size > MEDIA_MAXIMUM) {
       sortie.replaceChildren(el('p', { class: 'alerte', texte: `Cette vidéo pèse ${poidsLisible(fichier.size)} : Pégase accepte ${poidsLisible(MEDIA_MAXIMUM)} au plus. Raccourcissez-la ou réduisez sa définition.` }));
       return;
     }
-    if (!envoi) return;
-    const id = await deposer(envoi, sortie);
+    const id = await deposer(fichier, sortie, nature === 'audio');
     if (!id) return;
     changerFichier(id);
     changer();

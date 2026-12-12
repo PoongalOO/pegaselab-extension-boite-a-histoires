@@ -1,19 +1,14 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { cadreExtension, lancer, ouvrir } from './faux-core.mjs';
+import { lancer, ouvrir } from './faux-core.mjs';
 import { compiler } from '../compiler.mjs';
-import { lireAdts } from '../adts.mjs';
 
 const { modele: m } = await compiler('src/modele.ts');
 const DONNEES = join(import.meta.dirname, '..', 'donnees');
 const MP3 = readFileSync(join(DONNEES, 'la-440.mp3'));
-const ADTS = lireAdts(readFileSync(join(DONNEES, 'la-440.aac')));
-const ENCODEUR = { config: [...ADTS.config], trames: ADTS.trames.map((t) => [...t]) };
 // PNG d'un pixel
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
 const IMAGE = '01JD0000000000000000000001';
@@ -136,112 +131,52 @@ test('éditeur : couverture, crédits, pages et blocs, aperçu non compté, publ
   assert.deepEqual(erreurs, []);
 });
 
-/** Ouvre la page 1 et choisit un son pour sa narration */
-async function choisirNarration(options = {}) {
-  const essai = await ouvrir(navigateur, { page: 'edition', parametre: 'p1', projets: [projet(histoire())], ...options });
+/**
+ * Ouvre la page 1 et choisit un son pour sa narration ; conversion : choix fait dans la fenêtre de conversion de Pégase,
+ * simulée par le faux Core (« origine », « allege » ou « annuler »)
+ */
+async function choisirNarration(conversion) {
+  const essai = await ouvrir(navigateur, { page: 'edition', parametre: 'p1', projets: [projet(histoire())] });
+  await essai.onglet.evaluate((c) => { window.etatCore.conversion = c; }, conversion);
   await essai.cadre.locator('.menu-page').first().click();
   await essai.cadre.getByRole('heading', { name: 'Page 1' }).waitFor();
   await essai.cadre.locator('.champ.fichier', { hasText: 'Son de la narration' }).locator('input[type=file]').setInputFiles({ name: 'la-440.mp3', mimeType: 'audio/mpeg', buffer: MP3 });
-  const panneau = essai.cadre.locator('.panneau-son');
-  await panneau.waitFor();
-  await panneau.getByText('1 s', { exact: true }).waitFor();
-  return { ...essai, panneau };
+  return essai;
 }
 
-/** Fichier déposé, lu dans le faux Core */
-async function octetsDeposes(onglet, id) {
-  return Buffer.from(await onglet.evaluate(async (i) => [...new Uint8Array(await window.blobsCore[i].arrayBuffer())], id));
-}
-
-/** Flux d'un fichier lu par ffprobe, ou null si ffprobe est absent */
-function sonde(octets, nom) {
-  const dossier = mkdtempSync(join(tmpdir(), 'histoires-'));
-  writeFileSync(join(dossier, nom), octets);
-  try {
-    return JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', join(dossier, nom)], { encoding: 'utf8' }));
-  } catch (erreur) {
-    if (erreur.code === 'ENOENT') return null;
-    throw erreur;
-  }
-}
-
-test('son sans encodeur AAC (Chromium sous Linux) : poids en AAC indiqué, conversion réelle en Opus, fichier .webm déposé et lu', async () => {
-  const { onglet, cadre, erreurs, core, panneau } = await choisirNarration();
-  await panneau.getByRole('heading', { name: 'Convertir en Opus (.webm) ?' }).waitFor();
-  assert.equal(await panneau.locator('dd').nth(1).textContent(), 'MP3');
-  assert.equal(await panneau.locator('dd').nth(2).textContent(), '17 Ko');
-  await panneau.getByText('Poids obtenu avec l\'AAC (.m4a) : non disponible dans ce navigateur').waitFor();
-  const estimations = await panneau.locator('.estimations li').allTextContents();
-  assert.match(estimations[0], /^Voix \(64 kb\/s, mono\) : environ 9 Ko \(−4\d %\)$/);
-  assert.match(estimations[1], /^Musique \(128 kb\/s, stéréo\) : environ 1[67] Ko/);
-  assert.match(estimations[2], /^Voix \(32 kb\/s, mono\) : environ 5 Ko \(−7\d %\)$/);
-  assert.match(estimations[3], /^Musique \(96 kb\/s, stéréo\) : environ 1[23] Ko/);
-  await panneau.getByText('pas par les iPhone et iPad antérieurs à iOS 17.4').waitFor();
-  assert.deepEqual(await accessibilite(onglet), [], 'panneau de conversion');
-
-  // vrai encodeur Opus de Chromium
-  await panneau.getByRole('button', { name: 'Convertir : Voix (32 kb/s, mono)' }).click();
-  await panneau.getByText('Poids obtenu avec l\'Opus').waitFor();
-  assert.match(await panneau.locator('p.succes').textContent(), /^Poids obtenu avec l'Opus : [3-6] Ko au lieu de 17 Ko \(−[6-8]\d %\)\.$/);
-  await panneau.getByRole('button', { name: 'Déposer le fichier converti' }).click();
+test('son de la narration : déposé avec l\'option alleger, son allégé par Pégase gardé dans l\'histoire, mise en garde Opus', async () => {
+  const { cadre, erreurs, core } = await choisirNarration('allege');
   const lecteur = cadre.locator('.champ.fichier', { hasText: 'Son de la narration' }).locator('audio');
   await lecteur.waitFor();
-  // fichier lu par Chromium : durée d'environ une seconde
-  await lecteur.evaluate((a) => (a.readyState >= 1 ? null : new Promise((fin, echec) => { a.onloadedmetadata = fin; a.onerror = () => echec(new Error('son illisible')); })));
-  const duree = await lecteur.evaluate((a) => a.duration);
-  assert.ok(Math.abs(duree - 1) < 0.1, `durée ${duree}`);
   const etat = await core();
+  assert.deepEqual(etat.alleges, ['la-440.mp3']);
+  assert.equal(etat.fichiers.length, 1);
   assert.equal(etat.fichiers[0].type, 'audio/webm');
-  const octets = await octetsDeposes(onglet, etat.fichiers[0].id);
-  assert.deepEqual([...octets.subarray(0, 4)], [0x1a, 0x45, 0xdf, 0xa3]);
-  const r = sonde(octets, 'narration.webm');
-  if (r) {
-    assert.equal(r.streams[0].codec_name, 'opus');
-    assert.equal(r.streams[0].channels, 1);
-    assert.ok(Math.abs(Number(r.format.duration) - 1) < 0.1, r.format.duration);
-  }
+  assert.equal(etat.fichiers[0].nom, 'la-440.webm');
+  await cadre.getByRole('button', { name: 'Enregistrer' }).click();
+  await cadre.getByText('Enregistré', { exact: true }).waitFor();
+  assert.equal((await core()).projets[0].contenu.pages[0].narration.fichier, etat.fichiers[0].id);
   // mise en garde à la publication
   await cadre.getByRole('button', { name: 'Publication', exact: true }).click();
   await cadre.getByText('Un son est au format Opus (.webm)').waitFor();
   assert.deepEqual(erreurs, []);
 });
 
-test('navigateur sans encodeur : explication, fichier d\'origine déposé', async () => {
-  const { cadre, erreurs, core, panneau } = await choisirNarration({ sansEncodeur: true });
-  await panneau.getByText('Ce navigateur ne sait pas convertir les sons').waitFor();
-  assert.equal(await panneau.getByRole('button', { name: /^Convertir/ }).count(), 0);
-  await panneau.getByRole('button', { name: 'Déposer le fichier d\'origine' }).click();
-  await cadre.locator('.champ.fichier', { hasText: 'Son de la narration' }).locator('audio').waitFor();
+test('son de la narration : conversion abandonnée, rien de déposé ni signalé ; original gardé ensuite', async () => {
+  const { onglet, cadre, erreurs, core } = await choisirNarration('annuler');
+  const champ = cadre.locator('.champ.fichier', { hasText: 'Son de la narration' });
+  await onglet.waitForFunction(() => window.etatCore.alleges.length === 1);
+  await champ.locator('.sortie-fichier:empty').waitFor({ state: 'attached' });
+  assert.equal(await champ.locator('audio').count(), 0);
+  assert.equal(await champ.locator('.alerte').count(), 0);
+  assert.equal((await core()).fichiers.length, 0);
+  // même fichier choisi de nouveau, original gardé dans la fenêtre
+  await onglet.evaluate(() => { window.etatCore.conversion = 'origine'; });
+  await champ.locator('input[type=file]').setInputFiles({ name: 'la-440.mp3', mimeType: 'audio/mpeg', buffer: MP3 });
+  await champ.locator('audio').waitFor();
   const etat = await core();
   assert.equal(etat.fichiers[0].type, 'audio/mpeg');
   assert.equal(etat.fichiers[0].taille, MP3.length);
-  assert.deepEqual(erreurs, []);
-});
-
-test('son : conversion en AAC (faux encodeur WebCodecs), poids obtenu, fichier .m4a déposé et lisible', async () => {
-  const { cadre, onglet, erreurs, core, panneau } = await choisirNarration({ encodeurAac: ENCODEUR });
-  await panneau.getByRole('heading', { name: 'Convertir en AAC (.m4a) ?' }).waitFor();
-  assert.equal(await panneau.getByText('Poids obtenu avec l\'Opus (.webm)').count(), 0, 'AAC disponible : pas d\'Opus');
-  await panneau.getByRole('button', { name: 'Convertir : Musique (128 kb/s, stéréo)' }).waitFor();
-  await panneau.getByRole('button', { name: 'Convertir : Voix (64 kb/s, mono)' }).click();
-  await panneau.getByText('Poids obtenu avec l\'AAC').waitFor();
-  const texte = await panneau.locator('p.succes').textContent();
-  assert.match(texte, /^Poids obtenu avec l'AAC : 9 Ko au lieu de 17 Ko \(−4\d %\)\.$/);
-  const extension = cadreExtension(onglet);
-  const recue = await extension.evaluate(() => ({ config: window.configAacRecue, echantillons: window.echantillonsAac }));
-  assert.deepEqual({ ...recue.config, aac: undefined }, { codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 1, bitrate: 64000, aac: undefined });
-  assert.ok(recue.echantillons >= 48000 && recue.echantillons < 52000, `${recue.echantillons} échantillons`);
-  await panneau.getByRole('button', { name: 'Déposer le fichier converti' }).click();
-  await cadre.locator('.champ.fichier', { hasText: 'Son de la narration' }).locator('audio').waitFor();
-  const etat = await core();
-  assert.equal(etat.fichiers[0].type, 'audio/mp4');
-  const octets = await octetsDeposes(onglet, etat.fichiers[0].id);
-  assert.equal(octets.subarray(4, 12).toString('latin1'), 'ftypM4A ');
-  const r = sonde(octets, 'narration.m4a');
-  if (r) assert.equal(r.streams[0].codec_name, 'aac');
-  await cadre.getByRole('button', { name: 'Enregistrer' }).click();
-  await cadre.getByText('Enregistré', { exact: true }).waitFor();
-  assert.equal((await core()).projets[0].contenu.pages[0].narration.fichier, etat.fichiers[0].id);
   assert.deepEqual(erreurs, []);
 });
 
@@ -360,11 +295,16 @@ test('médiathèque : poids, espace du compte, usages, son allégé et remplacé
   assert.equal(await cadre.getByRole('button', { name: 'Supprimer : la-440.mp3' }).isDisabled(), true, 'fichier utilisé');
   assert.deepEqual(await accessibilite(onglet), [], 'médiathèque');
 
-  // son allégé (Opus : Chromium sous Linux), remplacé dans l'histoire
+  // Alléger, original gardé dans la fenêtre de Pégase : son redéposé puis supprimé, rien ne change
+  const nombreFichiers = (await core()).fichiers.length;
   await cadre.getByRole('button', { name: 'Alléger : la-440.mp3' }).click();
-  await cadre.getByRole('button', { name: 'Convertir : Voix (32 kb/s, mono)' }).click();
-  await cadre.getByRole('button', { name: 'Déposer le fichier converti' }).click();
+  await cadre.getByText('« la-440.mp3 » gardé tel quel.').waitFor();
+  assert.equal((await core()).fichiers.length, nombreFichiers);
+  // son allégé par Pégase, remplacé dans l'histoire
+  await onglet.evaluate(() => { window.etatCore.conversion = 'allege'; });
+  await cadre.getByRole('button', { name: 'Alléger : la-440.mp3' }).click();
   await cadre.getByText(/^Son allégé : [3-6] Ko au lieu de 17 Ko, remplacé dans un endroit de l'histoire\./).waitFor();
+  assert.deepEqual((await core()).alleges, ['la-440.mp3', 'la-440.mp3']);
   const converti = (await core()).fichiers.find((f) => f.type === 'audio/webm');
   assert.match(await cadre.locator('.table-fichiers tbody tr', { hasText: 'la-440.mp3' }).innerText(), /Pas encore utilisé/);
   await cadre.getByRole('button', { name: 'Enregistrer' }).click();
@@ -390,13 +330,14 @@ test('médiathèque : poids, espace du compte, usages, son allégé et remplacé
   await ligneAutre.getByRole('button', { name: /^Retirer/ }).click();
   await cadre.getByText('Ajouter un fichier de mes autres histoires (2)').waitFor();
 
-  // dépôt de plusieurs fichiers : conversion proposée pour le son, original gardé ici
+  // dépôt de plusieurs fichiers : conversion proposée par Pégase pour le son seul, original gardé ici
+  await onglet.evaluate(() => { window.etatCore.conversion = 'origine'; });
   await cadre.locator('#mediatheque-depot').setInputFiles([
     { name: 'dessin.png', mimeType: 'image/png', buffer: PNG },
     { name: 'chant.mp3', mimeType: 'audio/mpeg', buffer: MP3 },
   ]);
-  await cadre.locator('.conversion-depot .panneau-son').getByRole('button', { name: 'Garder le fichier d\'origine' }).click();
   await cadre.getByText('2 fichiers déposés.').waitFor();
+  assert.deepEqual((await core()).alleges, ['la-440.mp3', 'la-440.mp3', 'chant.mp3']);
   // fichiers rattachés à l'histoire (stockage privé, écrit après chaque changement) : le son converti et les deux dépôts
   await onglet.waitForTimeout(500);
   console.log('IDS', JSON.stringify((await core()).stockage.medias), JSON.stringify((await core()).fichiers.map((f) => [f.id, f.type, f.nom])));
@@ -404,7 +345,7 @@ test('médiathèque : poids, espace du compte, usages, son allégé et remplacé
   const ids = (await core()).stockage.medias.p1.valeur.ids;
   assert.equal(ids.includes(SON) || ids.includes(AUTRE), false);
   await cadre.getByLabel('Partie', { exact: true }).selectOption('audio');
-  assert.deepEqual(await cadre.locator('.table-fichiers tbody tr .nom').allTextContents(), ['chant.mp3', 'fichier']);
+  assert.deepEqual(await cadre.locator('.table-fichiers tbody tr .nom').allTextContents(), ['chant.mp3', 'la-440.webm']);
   assert.deepEqual(await accessibilite(onglet), [], 'médiathèque après les actions');
   assert.deepEqual(erreurs, []);
 });
