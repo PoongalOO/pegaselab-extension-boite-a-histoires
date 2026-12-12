@@ -1,7 +1,9 @@
 // Faux Core de Pégase pour les essais dans le navigateur : une page hôte place la page de l'extension dans une iframe
 // isolée (sandbox, origine opaque, politique de sécurité stricte comme dans Pégase) et répond au pont pegase-pont/1
-// avec des projets gardés en mémoire. Chromium sous Linux encode en Opus mais pas en AAC ; option encodeurAac : faux
-// AudioEncoder (WebCodecs) qui rend les trames d'un vrai flux AAC ; option sansEncodeur : aucun AudioEncoder.
+// avec des projets gardés en mémoire. Option alleger de fichiers.deposer (Pégase 1.64.0) : la fenêtre de conversion du
+// Core est simulée par etatCore.conversion, « origine » (son déposé tel quel), « allege » (son plus léger, en Opus) ou
+// « annuler » ; les dépôts demandés avec l'option sont notés dans etatCore.alleges. La conversion elle-même est essayée
+// avec le portail (public/js/medias/conversion-son.js).
 import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright';
@@ -36,6 +38,9 @@ function hote() {
     barres: [],
     // médiathèque de l'auteur
     fichiers: [],
+    // fenêtre de conversion simulée (option alleger) : choix, puis noms des sons proposés
+    conversion: 'origine',
+    alleges: [],
     // stockage privé (préférences de l'éditeur), par collection puis clé
     stockage: {},
     // publication : confirmée ou non par l'auteur, points d'entrée reçus ; résultats lus par l'auteur
@@ -208,8 +213,15 @@ function hote() {
     'fichiers.lire': ({ id }) => window.blobsCore?.[id] ?? erreur('introuvable', 'Fichier introuvable.'),
     'quota.lire': () => ({ compte: etat.quota, partage: { utilise: 0, quota: 5242880 } }),
     // fichier joint au message du pont : nature déduite de son type, identifiant au format de Pégase
-    'fichiers.deposer': (_, blob) => {
+    'fichiers.deposer': (parametres, blob) => {
       if (etat.depotRefuse) return erreur('quota_depasse', 'Quota dépassé.');
+      if (parametres?.alleger === true && blob?.type?.startsWith('audio/')) {
+        etat.alleges.push(blob.name ?? 'son');
+        if (etat.conversion === 'annuler') return erreur('annule_par_utilisateur', 'Dépôt du son annulé.');
+        if (etat.conversion === 'allege') {
+          blob = new File([blob.slice(0, Math.max(1, Math.floor(blob.size / 3)))], (blob.name ?? 'son').replace(/\.[a-z0-9]{2,4}$/i, '') + '.webm', { type: 'audio/webm' });
+        }
+      }
       const type = blob?.type || 'image/png';
       const nature = type.startsWith('audio/') ? 'audio' : type.startsWith('video/') ? 'video' : 'image';
       const fichier = {
@@ -270,31 +282,6 @@ const PAGE_HOTE = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><t
 <style>body{margin:0}iframe{border:0;width:100%;height:600px;display:block}</style></head>
 <body><iframe title="Contenu d'extension" sandbox="allow-scripts allow-forms"></iframe><script>(${hote})()</script></body></html>`;
 
-/**
- * Faux AudioEncoder et AudioData (WebCodecs) : AAC-LC seulement ; à la fin (flush), rend les trames du flux de
- * référence, la première avec la description du décodeur (AudioSpecificConfig). Compte les échantillons reçus.
- */
-function fauxEncodeurAac({ trames, config }) {
-  const octets = (tableau) => new Uint8Array(tableau);
-  window.AudioData = class {
-    constructor(init) { Object.assign(this, init); }
-    close() {}
-  };
-  window.AudioEncoder = class {
-    static async isConfigSupported(c) { return { supported: c.codec === 'mp4a.40.2', config: c }; }
-    constructor({ output, error }) { this.output = output; this.error = error; this.state = 'unconfigured'; this.encodeQueueSize = 0; window.echantillonsAac = 0; }
-    configure(c) { this.config = c; this.state = 'configured'; window.configAacRecue = { ...c }; }
-    encode(donnees) { window.echantillonsAac += donnees.numberOfFrames; }
-    async flush() {
-      trames.forEach((t, i) => {
-        const b = octets(t);
-        this.output({ byteLength: b.length, copyTo: (dest) => dest.set(b) }, i === 0 ? { decoderConfig: { codec: 'mp4a.40.2', description: octets(config) } } : undefined);
-      });
-    }
-    close() { this.state = 'closed'; }
-  };
-}
-
 /** Navigateur prêt : Chromium de Playwright, ou celui désigné par CHROMIUM */
 export async function lancer() {
   return chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -315,8 +302,6 @@ export async function ouvrir(
     etatJoueur = null,
     medias = {},
     reduireAnimations = false,
-    encodeurAac = null,
-    sansEncodeur = false,
   } = {},
 ) {
   const contexteNavigateur = await navigateur.newContext({
@@ -324,10 +309,6 @@ export async function ouvrir(
     locale: 'fr-FR',
     reducedMotion: reduireAnimations ? 'reduce' : 'no-preference',
   });
-  // faux encodeur AAC, dans toutes les fenêtres (l'iframe de l'extension comprise)
-  if (encodeurAac) await contexteNavigateur.addInitScript(fauxEncodeurAac, encodeurAac);
-  // navigateur sans WebCodecs (ou sans aucun encodeur audio)
-  if (sansEncodeur) await contexteNavigateur.addInitScript(() => { delete window.AudioEncoder; });
   const onglet = await contexteNavigateur.newPage();
   const erreurs = [];
   // axe-core relit les feuilles de style par fetch, ce que la politique du Core interdit : ce n'est pas l'extension

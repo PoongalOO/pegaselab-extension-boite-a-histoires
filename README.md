@@ -37,28 +37,22 @@ droite), sans modes de validation ni QR codes : on passe de page en page.
 
 ## Sons : conversion en AAC ou en Opus
 
-À chaque son déposé, l'éditeur affiche son format, son poids et sa durée, puis le **poids obtenu en AAC (.m4a)** :
+Depuis la version 0.4.0, la conversion des sons est faite par **Pégase** (1.64.0 et suivants), avec sa fenêtre de
+conversion commune à toutes les extensions : l'éditeur dépose chaque son avec l'option `alleger` de
+`fichiers.deposer`. Pégase affiche alors le format, le poids et la durée du son, le poids estimé pour chaque réglage,
+convertit le son dans le navigateur de l'auteur (il n'est envoyé à aucun service), le fait écouter, puis dépose le son
+allégé ou l'original, au choix de l'auteur.
 
 | Réglage | AAC (.m4a) | Opus (.webm) |
 |---|---|---|
 | Voix : narration, dialogues | 64 kb/s, mono | 32 kb/s, mono |
 | Musique : musique, ambiances | 128 kb/s, stéréo | 96 kb/s, stéréo |
 
-La conversion se fait dans le navigateur de l'auteur, avec WebCodecs et un assemblage M4A ou WebM écrit pour
-l'extension. Le son n'est envoyé à aucun service. Une fois la conversion faite, l'éditeur montre le poids réel et
-l'écart, et l'auteur peut écouter le résultat avant de choisir le fichier à déposer. Si le fichier converti est plus
-lourd, l'éditeur conseille de garder l'original.
-
-Le format dépend du navigateur de l'auteur :
-
-- **AAC**, quand le navigateur sait l'encoder : Chrome et Edge sous Windows et macOS, Safari 26. C'est le format
-  préféré, car tous les appareils le lisent.
-- **Opus**, sinon : Firefox, Chrome et Edge sous Linux, Chromebooks. Le poids en AAC reste affiché à titre indicatif.
-  L'Opus est encore plus léger, mais les iPhone et iPad antérieurs à iOS 17.4 (mars 2024) ne le lisent pas. L'éditeur
-  le signale au moment de la conversion et dans la partie Publication. Sur ces appareils, le lecteur affiche un message
-  à la place du son.
-- **Aucune conversion**, quand le navigateur n'a pas WebCodecs : l'éditeur l'explique et propose de déposer le fichier
-  d'origine, si Pégase accepte son format (M4A, MP3, WAV ou WebM, 15 Mo au plus).
+L'AAC est proposé quand le navigateur sait l'encoder (Chrome et Edge sous Windows et macOS, Safari 26), l'Opus sinon
+(Firefox, Chrome et Edge sous Linux, Chromebooks). L'Opus n'est pas lu par les iPhone et iPad antérieurs à iOS 17.4
+(mars 2024) : l'éditeur le signale dans la partie Publication, et le lecteur affiche un message à la place du son sur ces
+appareils. Le code de conversion (WebCodecs, assemblage M4A et WebM) vit désormais dans le portail
+(`portail/public/js/medias/conversion-son.js` du dépôt pegaselab), avec ses tests.
 
 ## Pages
 
@@ -71,10 +65,11 @@ Le format dépend du navigateur de l'auteur :
   - Espace utilisé par le compte et son quota, avec une alerte à 90 %.
   - Fichiers de l'histoire, du plus lourd au plus léger : où chacun sert (« Couverture », « Page 3 : narration »…),
     filtre par nature, fichiers de plus de 5 Mo signalés.
-  - « Alléger » convertit un son déjà déposé en AAC ou en Opus et le remplace partout dans l'histoire.
+  - « Alléger » ouvre la fenêtre de conversion de Pégase pour un son déjà déposé, puis remplace le son allégé partout
+    dans l'histoire (si l'auteur garde l'original, rien ne change).
   - Un fichier inutilisé se retire de l'histoire (il reste dans le compte) ou se supprime ; avant la suppression,
     l'éditeur indique les autres histoires qui s'en servent.
-  - Dépôt de plusieurs fichiers à la fois, avec la conversion proposée pour chaque son ; ajout des fichiers des autres
+  - Dépôt de plusieurs fichiers à la fois, avec la conversion de Pégase proposée pour chaque son ; ajout des fichiers des autres
     histoires.
 
   Les fichiers déposés mais pas encore utilisés sont notés dans le stockage privé de l'extension, et non dans
@@ -92,7 +87,7 @@ Le format dépend du navigateur de l'auteur :
 
 ## Exigences
 
-- Pégase 1.55.0 ou plus récent. Fonctions facultatives : avec Pégase 1.60.0, la page atteinte est gardée sur l'appareil
+- Pégase 1.64.0 ou plus récent (conversion des sons). Fonctions facultatives : avec Pégase 1.60.0, la page atteinte est gardée sur l'appareil
   pour reprendre la lecture ; avec Pégase 1.61.0, le lecteur utilise la barre d'actions de l'hôte.
 - Permissions : `projets:lire`, `projets:creer`, `projets:modifier`, `projets:supprimer`, `fichiers:deposer`,
   `fichiers:medias`, `parcours:publier`, `stockage:prive` ; `resultats:lire` (facultative) pour les compteurs.
