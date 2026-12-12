@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { lancer, ouvrir } from './faux-core.mjs';
+import { lancer, ORIGINE, ouvrir } from './faux-core.mjs';
 import { compiler } from '../compiler.mjs';
 
 const { modele: m } = await compiler('src/modele.ts');
@@ -125,6 +125,14 @@ test('éditeur : couverture, crédits, pages et blocs, aperçu non compté, publ
   assert.equal(contenu.droits, true);
   assert.equal(etat.projets[0].titre, 'Le loup qui voulait voler');
   assert.deepEqual(etat.resultats, [], 'aperçu non compté');
+  // QR code « Télécharger dans PégaseLab » (Pégase 1.65.0), image chargée et téléchargeable ; page des QR codes
+  const qr = cadre.getByRole('img', { name: 'QR code de téléchargement de l\'histoire ext-essai123 dans PégaseLab' });
+  await qr.waitFor();
+  assert.ok(await qr.evaluate((img) => (img.complete ? img.naturalWidth > 0 : new Promise((r) => { img.onload = () => r(true); img.onerror = () => r(false); }))), 'image du QR code chargée');
+  assert.equal(await cadre.getByRole('link', { name: 'Télécharger l\'image (SVG)' }).getAttribute('href'), `${ORIGINE}/lecteur/api/qrcode/ext-essai123?telecharger=1`);
+  await cadre.getByRole('button', { name: 'Imprimer ses QR codes' }).click();
+  await onglet.waitForFunction(() => window.etatCore.liens.length === 1);
+  assert.deepEqual(await onglet.evaluate(() => window.etatCore.liens), ['http://pegase.test/extensions/parcours/ext-essai123/codes']);
   await cadre.getByRole('heading', { name: 'Intégration web' }).waitFor();
   await cadre.getByText('l\'histoire peut être intégrée dans un site').waitFor();
   assert.deepEqual(await accessibilite(onglet), [], 'Publication');
@@ -207,11 +215,16 @@ test('joueur : couverture et crédits, reprise, Suite et Précédent, clavier, s
   assert.deepEqual(await accessibilite(onglet), [], 'sommaire');
   await sommaire.getByRole('button', { name: /^3\. Un jour/ }).click();
   await cadre.locator('.nav-rang', { hasText: '3 / 3' }).waitFor();
-  assert.equal((await core()).etatJoueur.valeur.page, 3);
+  // page atteinte écrite par le pont (message asynchrone), après l'affichage de la page
+  await onglet.waitForFunction(() => window.etatCore.etatJoueur?.valeur?.page === 3, null, { timeout: 5000 })
+    .catch(async () => assert.fail(`page gardée : ${JSON.stringify((await core()).etatJoueur)}`));
 
   await cadre.getByRole('button', { name: 'Fin' }).click();
   await cadre.getByRole('heading', { name: 'Fin' }).waitFor();
   await cadre.locator('.fin .credits').getByText('Classe de CM1').waitFor();
+  // résultat de la fin et reprise effacée : messages du pont traités après l'affichage de la fin
+  await onglet.waitForFunction(() => window.etatCore.resultats.at(-1)?.termine === true && window.etatCore.etatJoueur?.valeur?.page === 0, null, { timeout: 5000 })
+    .catch(() => null);
   const etat = await core();
   const dernier = etat.resultats.at(-1);
   assert.deepEqual(dernier, { score: 3, termine: true, details: { page: 4, total: 3, vues: 3 } });

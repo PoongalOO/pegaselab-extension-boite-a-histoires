@@ -76,8 +76,9 @@ appareils. Le code de conversion (WebCodecs, assemblage M4A et WebM) vit désorm
   l'histoire : ils ne sont donc pas téléchargés avec elle.
 - **Publication** : il faut d'abord cocher « Je détiens les droits ». Des conseils d'accessibilité s'affichent (textes
   alternatifs, transcriptions), mais ils n'empêchent pas de publier. L'image de couverture sert de vignette dans
-  PégaseLab. On peut aussi intégrer l'histoire dans un site (SPIP, WordPress, Moodle, iframe), la dépublier ou la
-  désinstaller des mobiles.
+  PégaseLab. Une fois l'histoire publiée, la page montre le QR code « Télécharger dans PégaseLab » (Pégase 1.65.0),
+  avec son image SVG à télécharger, et le bouton « Imprimer ses QR codes ». On peut aussi intégrer l'histoire dans un
+  site (SPIP, WordPress, Moodle, iframe), la dépublier ou la désinstaller des mobiles.
 - **Résultats** : compteurs anonymes, sans nom ni pseudo :
   - lectures commencées ;
   - histoires lues jusqu'au bout ;
@@ -88,7 +89,8 @@ appareils. Le code de conversion (WebCodecs, assemblage M4A et WebM) vit désorm
 ## Exigences
 
 - Pégase 1.64.0 ou plus récent (conversion des sons). Fonctions facultatives : avec Pégase 1.60.0, la page atteinte est gardée sur l'appareil
-  pour reprendre la lecture ; avec Pégase 1.61.0, le lecteur utilise la barre d'actions de l'hôte.
+  pour reprendre la lecture ; avec Pégase 1.61.0, le lecteur utilise la barre d'actions de l'hôte ; avec Pégase 1.65.0,
+  la partie Publication montre le QR code « Télécharger dans PégaseLab » (depuis la version 0.5.0).
 - Permissions : `projets:lire`, `projets:creer`, `projets:modifier`, `projets:supprimer`, `fichiers:deposer`,
   `fichiers:medias`, `parcours:publier`, `stockage:prive` ; `resultats:lire` (facultative) pour les compteurs.
 
