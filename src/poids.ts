@@ -1,6 +1,6 @@
 /**
- * Poids des fichiers : poids lisible et limite de Pégase. La conversion des sons est faite par Pégase (fenêtre de
- * conversion commune, option alleger de fichiers.deposer, Pégase 1.64.0).
+ * Poids des fichiers : poids lisible et limite de Pégase. La conversion des sons et des vidéos est faite par Pégase
+ * (fenêtres de conversion communes, option alleger de fichiers.deposer : sons, Pégase 1.64.0 ; vidéos, 1.67.0).
  */
 
 /** Poids lisible : « 850 Ko », « 4,2 Mo » */

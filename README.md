@@ -54,6 +54,15 @@ L'AAC est proposé quand le navigateur sait l'encoder (Chrome et Edge sous Windo
 appareils. Le code de conversion (WebCodecs, assemblage M4A et WebM) vit désormais dans le portail
 (`portail/public/js/medias/conversion-son.js` du dépôt pegaselab), avec ses tests.
 
+## Vidéos : compression en MP4
+
+Depuis la version 0.6.0, chaque vidéo (bloc Vidéo d'une page, dépôt dans la médiathèque, bouton **Alléger** d'une vidéo
+déjà déposée) est déposée avec l'option `alleger` : avec **Pégase 1.67.0** et suivants, la fenêtre de compression des
+vidéos de Pégase montre le poids, la durée et la définition de la vidéo, le poids estimé en 720p et en 480p (ou un
+réglage calculé pour tenir sous 15 Mo), convertit la vidéo en MP4 (H.264) dans le navigateur, la fait regarder, puis
+dépose la vidéo allégée ou l'original. Une vidéo de téléphone de plus de 15 Mo n'est donc plus refusée par l'éditeur ;
+avec une version plus ancienne de Pégase, elle est refusée par Pégase au dépôt, avec son message.
+
 ## Pages
 
 - **Mes histoires** (carte « Boîte à histoires ») : vue en cartes avec la couverture en vignette, ou vue liste ;
@@ -90,7 +99,8 @@ appareils. Le code de conversion (WebCodecs, assemblage M4A et WebM) vit désorm
 
 - Pégase 1.64.0 ou plus récent (conversion des sons). Fonctions facultatives : avec Pégase 1.60.0, la page atteinte est gardée sur l'appareil
   pour reprendre la lecture ; avec Pégase 1.61.0, le lecteur utilise la barre d'actions de l'hôte ; avec Pégase 1.65.0,
-  la partie Publication montre le QR code « Télécharger dans PégaseLab » (depuis la version 0.5.0).
+  la partie Publication montre le QR code « Télécharger dans PégaseLab » (depuis la version 0.5.0) ; avec Pégase
+  1.67.0, les vidéos de plus de 15 Mo sont allégées au dépôt (depuis la version 0.6.0).
 - Permissions : `projets:lire`, `projets:creer`, `projets:modifier`, `projets:supprimer`, `fichiers:deposer`,
   `fichiers:medias`, `parcours:publier`, `stockage:prive` ; `resultats:lire` (facultative) pour les compteurs.
 

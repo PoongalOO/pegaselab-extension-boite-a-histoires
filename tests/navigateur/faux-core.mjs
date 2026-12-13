@@ -40,7 +40,7 @@ function hote() {
     barres: [],
     // médiathèque de l'auteur
     fichiers: [],
-    // fenêtre de conversion simulée (option alleger) : choix, puis noms des sons proposés
+    // fenêtre de conversion simulée (option alleger) : choix, puis noms des sons et vidéos proposés
     conversion: 'origine',
     alleges: [],
     // stockage privé (préférences de l'éditeur), par collection puis clé
@@ -218,11 +218,13 @@ function hote() {
     // fichier joint au message du pont : nature déduite de son type, identifiant au format de Pégase
     'fichiers.deposer': (parametres, blob) => {
       if (etat.depotRefuse) return erreur('quota_depasse', 'Quota dépassé.');
-      if (parametres?.alleger === true && blob?.type?.startsWith('audio/')) {
-        etat.alleges.push(blob.name ?? 'son');
-        if (etat.conversion === 'annuler') return erreur('annule_par_utilisateur', 'Dépôt du son annulé.');
+      // fenêtre de compression des vidéos (Pégase 1.67.0) simulée de la même façon : vidéo allégée en MP4
+      const video = blob?.type?.startsWith('video/');
+      if (parametres?.alleger === true && (blob?.type?.startsWith('audio/') || video)) {
+        etat.alleges.push(blob.name ?? (video ? 'video' : 'son'));
+        if (etat.conversion === 'annuler') return erreur('annule_par_utilisateur', video ? 'Dépôt de la vidéo annulé.' : 'Dépôt du son annulé.');
         if (etat.conversion === 'allege') {
-          blob = new File([blob.slice(0, Math.max(1, Math.floor(blob.size / 3)))], (blob.name ?? 'son').replace(/\.[a-z0-9]{2,4}$/i, '') + '.webm', { type: 'audio/webm' });
+          blob = new File([blob.slice(0, Math.max(1, Math.floor(blob.size / (video ? 8 : 3))))], (blob.name ?? (video ? 'video' : 'son')).replace(/\.[a-z0-9]{2,4}$/i, '') + (video ? '.mp4' : '.webm'), { type: video ? 'video/mp4' : 'audio/webm' });
         }
       }
       const type = blob?.type || 'image/png';

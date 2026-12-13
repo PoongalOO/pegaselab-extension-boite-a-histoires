@@ -21,7 +21,7 @@ type Nature = 'image' | 'audio' | 'video';
 const NATURES: ReadonlyArray<[Nature, string, string]> = [
   ['image', 'Images', '#3E4784'], ['audio', 'Sons', '#0E7090'], ['video', 'Vidéos', '#B54708'],
 ];
-const ACCEPTE = 'image/png,image/jpeg,image/webp,image/gif,audio/*,.m4a,.mp3,.wav,.webm,.ogg,.flac,.aac,.aif,.aiff,video/mp4,video/webm';
+const ACCEPTE = 'image/png,image/jpeg,image/webp,image/gif,audio/*,.m4a,.mp3,.wav,.webm,.ogg,.flac,.aac,.aif,.aiff,video/mp4,video/webm,video/quicktime,.mp4,.m4v,.mov';
 const SOUS_TYPES: Record<string, string> = {
   'image/png': 'PNG', 'image/jpeg': 'JPEG', 'audio/mpeg': 'MP3', 'audio/mp4': 'M4A (AAC)', 'audio/webm': 'WebM (Opus)',
   'audio/wav': 'WAV', 'video/mp4': 'MP4', 'video/webm': 'WebM',
@@ -123,7 +123,7 @@ export function vueMediatheque(o: OptionsMediatheque): HTMLElement {
             ? `${poidsLisible(compte.utilise)} utilisés : votre compte n'a pas d'espace de stockage, les dépôts sont refusés.`
             : `${poidsLisible(compte.utilise)} utilisés sur ${poidsLisible(quota)} (${pourcent(part)}), toutes vos histoires comprises.` }),
         quota !== null && quota > 0 && part >= 90
-          ? el('p', { class: 'alerte', texte: 'Votre espace est presque plein : allégez les sons, supprimez les fichiers inutiles, ou demandez à un administrateur de l\'agrandir.' })
+          ? el('p', { class: 'alerte', texte: 'Votre espace est presque plein : allégez les sons et les vidéos, supprimez les fichiers inutiles, ou demandez à un administrateur de l\'agrandir.' })
           : null));
     }).catch(() => espace.replaceChildren());
   }
@@ -137,7 +137,7 @@ export function vueMediatheque(o: OptionsMediatheque): HTMLElement {
     return cadre;
   }
 
-  /** Dépôt de plusieurs fichiers ; pour chaque son, la fenêtre de conversion de Pégase (1.64.0) */
+  /** Dépôt de plusieurs fichiers ; pour chaque son ou vidéo, la fenêtre de conversion de Pégase (sons : 1.64.0 ; vidéos : 1.67.0) */
   const depot = el('input', { id: 'mediatheque-depot', type: 'file', multiple: true, accept: ACCEPTE, 'aria-describedby': 'mediatheque-aide' });
   depot.addEventListener('change', async () => {
     const liste = [...(depot.files ?? [])];
@@ -145,17 +145,18 @@ export function vueMediatheque(o: OptionsMediatheque): HTMLElement {
     let deposes = 0;
     for (const [i, fichier] of liste.entries()) {
       const son = fichier.type.startsWith('audio/') || /\.(mp3|m4a|wav|ogg|flac|aac|aiff?)$/i.test(fichier.name);
-      if (!son && fichier.size > MEDIA_MAXIMUM && !fichier.type.startsWith('image/')) {
+      const video = !son && (fichier.type.startsWith('video/') || /\.(mp4|m4v|mov|webm)$/i.test(fichier.name));
+      if (!son && !video && fichier.size > MEDIA_MAXIMUM && !fichier.type.startsWith('image/')) {
         annoncer(`« ${fichier.name} » pèse ${poidsLisible(fichier.size)} : Pégase accepte ${poidsLisible(MEDIA_MAXIMUM)} au plus.`, true);
         continue;
       }
-      annoncer(son ? `Son ${i + 1} sur ${liste.length} : « ${fichier.name} », conversion proposée par Pégase…` : `Dépôt ${i + 1} sur ${liste.length} : « ${fichier.name} »…`);
+      annoncer(son || video ? `${son ? 'Son' : 'Vidéo'} ${i + 1} sur ${liste.length} : « ${fichier.name} », conversion proposée par Pégase…` : `Dépôt ${i + 1} sur ${liste.length} : « ${fichier.name} »…`);
       try {
-        const depose = await p.fichiers.deposer(fichier, { alleger: son });
+        const depose = await p.fichiers.deposer(fichier, { alleger: son || video });
         rattaches.rattacher(depose.id);
         deposes++;
       } catch (erreur) {
-        // son abandonné dans la fenêtre de conversion : fichier suivant
+        // son ou vidéo abandonné dans la fenêtre de conversion : fichier suivant
         if (erreur instanceof ErreurPegase && erreur.code === 'annule_par_utilisateur') continue;
         annoncer(`« ${fichier.name} » : ${expliquer(erreur)}`, true);
         await charger();
@@ -169,17 +170,19 @@ export function vueMediatheque(o: OptionsMediatheque): HTMLElement {
   });
 
   /**
-   * Son allégé : fenêtre de conversion de Pégase (1.64.0), dépôt, remplacement partout dans l'histoire. Si l'auteur
-   * garde l'original, Pégase le dépose de nouveau : ce double est supprimé, rien ne change.
+   * Son ou vidéo allégé : fenêtre de conversion de Pégase (sons : 1.64.0 ; vidéos : 1.67.0), dépôt, remplacement
+   * partout dans l'histoire. Si l'auteur garde l'original, Pégase le dépose de nouveau : ce double est supprimé, rien ne
+   * change.
    */
   async function alleger(f: Fichier, zone: HTMLElement): Promise<void> {
     try {
       annoncer(`Lecture de « ${nomDe(f)} »…`);
       const contenu = await p.fichiers.lire(f.id);
-      const son = new File([contenu], f.nom || 'son', { type: contenu.type || f.type });
+      const video = natureDe(f) === 'video';
+      const media = new File([contenu], f.nom || (video ? 'video.mp4' : 'son'), { type: contenu.type || f.type });
       zone.replaceChildren(el('p', { class: 'discret', texte: 'Conversion proposée par Pégase…' }));
       annoncer('');
-      const depose = await p.fichiers.deposer(son, { alleger: true });
+      const depose = await p.fichiers.deposer(media, { alleger: true });
       if (depose.id === f.id || (depose.taille === f.taille && depose.type === f.type)) {
         if (depose.id !== f.id) await p.fichiers.supprimer(depose.id).catch(() => null);
         aAlleger = null;
@@ -194,7 +197,7 @@ export function vueMediatheque(o: OptionsMediatheque): HTMLElement {
       aAlleger = null;
       await charger();
       majEspace();
-      annoncer(`Son allégé : ${poidsLisible(depose.taille)} au lieu de ${poidsLisible(f.taille)}${n ? `, remplacé dans ${n === 1 ? 'un endroit' : `${n} endroits`} de l'histoire` : ''}. L'ancien fichier n'est plus utilisé : supprimez-le s'il ne sert pas à une autre histoire.`);
+      annoncer(`${video ? 'Vidéo allégée' : 'Son allégé'} : ${poidsLisible(depose.taille)} au lieu de ${poidsLisible(f.taille)}${n ? `, remplacé dans ${n === 1 ? 'un endroit' : `${n} endroits`} de l'histoire` : ''}. L'ancien fichier n'est plus utilisé : supprimez-le s'il ne sert pas à une autre histoire.`);
     } catch (erreur) {
       aAlleger = null;
       dessiner();
@@ -284,10 +287,10 @@ export function vueMediatheque(o: OptionsMediatheque): HTMLElement {
       const ou = usages.get(f.id) ?? [];
       const utilise = ou.length > 0;
       const actions = el('div', { class: 'actions' });
-      if (natureDe(f) === 'audio') {
+      if (natureDe(f) === 'audio' || natureDe(f) === 'video') {
         const b = bouton('Alléger', () => {
           aAlleger = f.id;
-          zoneAllegement = el('div', {}, el('p', { class: 'discret', texte: 'Lecture du son…' }));
+          zoneAllegement = el('div', {}, el('p', { class: 'discret', texte: natureDe(f) === 'video' ? 'Lecture de la vidéo…' : 'Lecture du son…' }));
           void alleger(f, zoneAllegement);
           dessiner();
         }, 'petit secondaire', `Alléger : ${nomDe(f)}`, 'convertir');
@@ -347,7 +350,7 @@ export function vueMediatheque(o: OptionsMediatheque): HTMLElement {
         el('h2', { texte: `Fichiers de l'histoire (${siens.length})` }),
         el('label', { for: 'mediatheque-filtre', texte: 'Partie' }), choixFiltre,
         bouton('Actualiser', () => { void charger(); majEspace(); }, 'petit clair')),
-      lourds ? el('p', { class: 'information', texte: `${lourds === 1 ? 'Un fichier pèse' : `${lourds} fichiers pèsent`} plus de ${poidsLisible(LOURD)} : allégez les sons, réduisez les images et les vidéos, pour un téléchargement plus rapide de l'histoire.` }) : null,
+      lourds ? el('p', { class: 'information', texte: `${lourds === 1 ? 'Un fichier pèse' : `${lourds} fichiers pèsent`} plus de ${poidsLisible(LOURD)} : allégez les sons et les vidéos, réduisez les images, pour un téléchargement plus rapide de l'histoire.` }) : null,
       fichiers === null ? el('p', { class: 'discret', texte: 'Chargement des fichiers…' })
         : siens.length === 0 ? el('p', { class: 'discret', texte: 'Aucun fichier dans cette histoire pour l\'instant.' })
           : el('div', { class: 'defilement' }, el('table', { class: 'table-fichiers' },

@@ -170,6 +170,29 @@ test('son de la narration : déposé avec l\'option alleger, son allégé par P�
   assert.deepEqual(erreurs, []);
 });
 
+test('vidéo d\'un bloc : plus de 15 Mo acceptée ici, déposée avec l\'option alleger, vidéo allégée par Pégase gardée', async () => {
+  const contenu = histoire();
+  contenu.pages[0].blocs.push({ id: 'v0', type: 'video', fichier: null, titre: '', transcription: '' });
+  const { onglet, cadre, erreurs, core } = await ouvrir(navigateur, { page: 'edition', parametre: 'p1', projets: [projet(contenu)] });
+  await onglet.evaluate(() => { window.etatCore.conversion = 'allege'; });
+  await cadre.locator('.menu-page').first().click();
+  await cadre.getByRole('heading', { name: 'Page 1' }).waitFor();
+  const champ = cadre.locator('.champ.fichier', { hasText: 'Vidéo' });
+  assert.match(await champ.locator('input[type=file]').getAttribute('accept'), /\.mov/);
+  await champ.locator('input[type=file]').setInputFiles({ name: 'IMG_0042.MOV', mimeType: 'video/quicktime', buffer: Buffer.alloc(16 * 1024 * 1024, 1) });
+  await champ.locator('video').waitFor();
+  const etat = await core();
+  assert.deepEqual(etat.alleges, ['IMG_0042.MOV']);
+  assert.equal(etat.fichiers[0].type, 'video/mp4');
+  assert.equal(etat.fichiers[0].nom, 'IMG_0042.mp4');
+  assert.equal(etat.fichiers[0].taille, 2 * 1024 * 1024);
+  assert.equal(await champ.locator('.alerte').count(), 0);
+  await cadre.getByRole('button', { name: 'Enregistrer' }).click();
+  await cadre.getByText('Enregistré', { exact: true }).waitFor();
+  assert.equal((await core()).projets[0].contenu.pages[0].blocs[1].fichier, etat.fichiers[0].id);
+  assert.deepEqual(erreurs, []);
+});
+
 test('son de la narration : conversion abandonnée, rien de déposé ni signalé ; original gardé ensuite', async () => {
   const { onglet, cadre, erreurs, core } = await choisirNarration('annuler');
   const champ = cadre.locator('.champ.fichier', { hasText: 'Son de la narration' });
@@ -343,18 +366,20 @@ test('médiathèque : poids, espace du compte, usages, son allégé et remplacé
   await ligneAutre.getByRole('button', { name: /^Retirer/ }).click();
   await cadre.getByText('Ajouter un fichier de mes autres histoires (2)').waitFor();
 
-  // dépôt de plusieurs fichiers : conversion proposée par Pégase pour le son seul, original gardé ici
+  // dépôt de plusieurs fichiers : conversion proposée par Pégase pour le son et la vidéo (plus de 15 Mo, non refusée
+  // ici), original gardé ici
   await onglet.evaluate(() => { window.etatCore.conversion = 'origine'; });
   await cadre.locator('#mediatheque-depot').setInputFiles([
     { name: 'dessin.png', mimeType: 'image/png', buffer: PNG },
     { name: 'chant.mp3', mimeType: 'audio/mpeg', buffer: MP3 },
+    { name: 'balade.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(16 * 1024 * 1024, 1) },
   ]);
-  await cadre.getByText('2 fichiers déposés.').waitFor();
-  assert.deepEqual((await core()).alleges, ['la-440.mp3', 'la-440.mp3', 'chant.mp3']);
-  // fichiers rattachés à l'histoire (stockage privé, écrit après chaque changement) : le son converti et les deux dépôts
+  await cadre.getByText('3 fichiers déposés.').waitFor();
+  assert.deepEqual((await core()).alleges, ['la-440.mp3', 'la-440.mp3', 'chant.mp3', 'balade.mp4']);
+  // fichiers rattachés à l'histoire (stockage privé, écrit après chaque changement) : le son converti et les trois dépôts
   await onglet.waitForTimeout(500);
   console.log('IDS', JSON.stringify((await core()).stockage.medias), JSON.stringify((await core()).fichiers.map((f) => [f.id, f.type, f.nom])));
-  await onglet.waitForFunction(() => window.etatCore.stockage.medias?.p1?.valeur.ids.length === 3, null, { timeout: 3000 });
+  await onglet.waitForFunction(() => window.etatCore.stockage.medias?.p1?.valeur.ids.length === 4, null, { timeout: 3000 });
   const ids = (await core()).stockage.medias.p1.valeur.ids;
   assert.equal(ids.includes(SON) || ids.includes(AUTRE), false);
   await cadre.getByLabel('Partie', { exact: true }).selectOption('audio');
