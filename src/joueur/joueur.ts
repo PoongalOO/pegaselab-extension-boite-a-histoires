@@ -1,4 +1,4 @@
-import { ErreurPegase, pegase } from '@pegase/extension-sdk';
+import { ErreurPegase, pegase, type Contexte } from '@pegase/extension-sdk';
 import { el } from '../dom.js';
 import { afficherLivre } from '../livre.js';
 import { normaliser } from '../modele.js';
@@ -12,13 +12,16 @@ import type { Lecture } from '../resultats.js';
  * Envois l'un après l'autre, seul le plus récent compte (il remplace les précédents) ; refusé pour trop de requêtes
  * (debit_depasse : le joueur hors ligne du lecteur en accepte 20 par seconde, pages tournées très vite), renvoyé une
  * seconde plus tard, pour que la fin de la lecture ne soit pas perdue.
+ * Lecture automatique demandée par l'hôte (contexte.lectureAutomatique : histoire lancée par une carte NFC dans
+ * PégaseLab 2.27.0, SDK 0.16.0) : la lecture commence seule et passe de page en page.
  */
 const ESSAIS_MAXIMUM = 5;
 const ATTENTE_DEBIT = 1000;
 const p = pegase();
 const main = document.querySelector('main')!;
 try {
-  const contexte = await p.demarrer();
+  // lectureAutomatique : champ du SDK 0.16.0, lu ici aussi avec un SDK plus ancien
+  const contexte: Contexte & { lectureAutomatique?: boolean } = await p.demarrer();
   p.ajusterHauteur(main);
   const parcours = await p.parcours.lire();
   const histoire = normaliser(parcours.contenu);
@@ -47,6 +50,7 @@ try {
     envoiEnCours = false;
   };
   afficherLivre(main, histoire, {
+    automatique: contexte.lectureAutomatique === true,
     adresse: (id) => p.fichiers.adresse(id),
     barre: contexte.barre
       ? { definir: (barre) => p.joueur.barre.definir(barre), surAction: (rappel) => p.joueur.barre.surAction(rappel) }

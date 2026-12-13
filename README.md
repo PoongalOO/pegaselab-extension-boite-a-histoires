@@ -31,6 +31,14 @@ droite), sans modes de validation ni QR codes : on passe de page en page.
 - **Narration** lancée seule à l'ouverture de la page, ou par le bouton « Écouter » de la barre du bas, entre « Précédent »
   et « Suite » : toujours au même endroit, quelle que soit la page (titre, mise en page), désactivé sur une page sans
   narration. En **lecture enchaînée**, la page suivante s'ouvre à la fin de la narration.
+- **Lecture automatique** (depuis la version 0.7.0), quand l'hôte la demande (`contexte.lectureAutomatique`, SDK 0.16.0) :
+  dans **PégaseLab** sous Android, une carte NFC qui porte l'adresse de l'histoire (écrite depuis la page de ses QR
+  codes) l'ouvre directement. La lecture commence seule à la première page, sans couverture ni reprise, puis passe de
+  page en page sans toucher l'écran, quels que soient les réglages de l'histoire :
+  - page avec narration : la narration est lancée seule, la page suivante s'ouvre à sa fin ;
+  - page sans narration (ou dont le son est illisible) : sa première vidéo est jouée jusqu'à la fin ; sans vidéo, la
+    page reste affichée 8 secondes plus le temps de lire son texte (environ 3 mots par seconde), 30 secondes au plus ;
+  - la lecture s'arrête sur la page de fin. Les boutons Précédent et Suite restent utilisables.
 - **Barre de progression** du son ou de la vidéo en cours (narration, bloc Son ou Vidéo), en haut du livre, sous la barre
   de titre ; atténuée pendant une pause, retirée à la fin du son.
 - Thèmes de l'ExpressLab (Ardoise, Lagon, Corail, Forêt, Minuit, Lavande, Éditorial, Pop) et trois tailles de texte.
@@ -100,7 +108,8 @@ avec une version plus ancienne de Pégase, elle est refusée par Pégase au dép
 - Pégase 1.64.0 ou plus récent (conversion des sons). Fonctions facultatives : avec Pégase 1.60.0, la page atteinte est gardée sur l'appareil
   pour reprendre la lecture ; avec Pégase 1.61.0, le lecteur utilise la barre d'actions de l'hôte ; avec Pégase 1.65.0,
   la partie Publication montre le QR code « Télécharger dans PégaseLab » (depuis la version 0.5.0) ; avec Pégase
-  1.67.0, les vidéos de plus de 15 Mo sont allégées au dépôt (depuis la version 0.6.0).
+  1.67.0, les vidéos de plus de 15 Mo sont allégées au dépôt (depuis la version 0.6.0) ; avec Pégase 1.69.0 et
+  PégaseLab 2.27.0 sous Android, une carte NFC lance la lecture automatique de l'histoire (depuis la version 0.7.0).
 - Permissions : `projets:lire`, `projets:creer`, `projets:modifier`, `projets:supprimer`, `fichiers:deposer`,
   `fichiers:medias`, `parcours:publier`, `stockage:prive` ; `resultats:lire` (facultative) pour les compteurs.
 

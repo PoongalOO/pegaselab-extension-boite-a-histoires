@@ -294,6 +294,31 @@ test('joueur : barre de l\'hôte, narration automatique et lecture enchaînée, 
   assert.deepEqual(erreurs, []);
 });
 
+test('joueur : lecture automatique (carte NFC) : première page sans couverture ni reprise, narration puis pages minutées, arrêt à la fin', async () => {
+  // réglages de l'auteur sans narration automatique ni lecture enchaînée : la lecture automatique les impose
+  const contenu = histoire({ narrationAuto: false, enchainee: false, transition: { son: 'aucun', fichier: null, visuel: 'aucun' } });
+  contenu.pages[0].narration = { fichier: NARRATION, transcription: 'Il était une fois un loup.' };
+  const { onglet, cadre, erreurs } = await ouvrir(navigateur, {
+    page: 'joueur', lectureAutomatique: true, horloge: true, parcours: { titre: contenu.titre, contenu },
+    etatJoueur: { valeur: { page: 3 }, modifie: '2026-12-01T10:00:00Z' }, medias: { [NARRATION]: wav(0.4) },
+  });
+  // page 1 tout de suite, sans « Commencer la lecture » ni reprise à la page 3
+  await cadre.locator('.nav-rang', { hasText: '1 / 3' }).waitFor();
+  // narration jouée seule, page 2 à sa fin
+  await cadre.locator('.nav-rang', { hasText: '2 / 3' }).waitFor({ timeout: 5000 });
+  // page 2 sans narration : 8 s plus le temps de lire son texte (« Les oiseaux », « Il regardait les oiseaux. » : 6 mots, 2 s)
+  await onglet.clock.runFor(9000);
+  assert.equal(await cadre.locator('.nav-rang').textContent(), '2 / 3');
+  await onglet.clock.runFor(1200);
+  await cadre.locator('.nav-rang', { hasText: '3 / 3' }).waitFor();
+  await onglet.clock.runFor(31000);
+  await cadre.getByRole('heading', { name: 'Fin', level: 1 }).waitFor();
+  // arrêt sur la page de fin
+  await onglet.clock.runFor(31000);
+  await cadre.getByRole('heading', { name: 'Fin', level: 1 }).waitFor();
+  assert.deepEqual(erreurs, []);
+});
+
 /** Fichier du compte dans le faux Core (taille annoncée facultative, pour un fichier lourd) */
 async function ajouterFichier(onglet, { id, type, nom, contenu, taille, nature }) {
   await onglet.evaluate(({ id, type, nom, contenu, taille, nature }) => {

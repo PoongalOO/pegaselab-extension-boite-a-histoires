@@ -38,6 +38,8 @@ function hote() {
     // barre d'actions de l'hôte (Pégase 1.61.0) : barres reçues, dans l'ordre
     barre: false,
     barres: [],
+    // lecture automatique demandée par l'hôte (carte NFC dans PégaseLab, SDK 0.16.0)
+    lectureAutomatique: false,
     // médiathèque de l'auteur
     fichiers: [],
     // fenêtre de conversion simulée (option alleger) : choix, puis noms des sons et vidéos proposés
@@ -75,6 +77,7 @@ function hote() {
             joueur: { session: 's1', pseudo: null, parcours: 'ext-essai123' },
             horsLigne: etat.horsLigne,
             ...(etat.barre ? { barre: true } : {}),
+            ...(etat.lectureAutomatique ? { lectureAutomatique: true } : {}),
           }
         : {}),
     };
@@ -308,6 +311,7 @@ export async function ouvrir(
     etatJoueur = null,
     medias = {},
     reduireAnimations = false,
+    lectureAutomatique = false,
   } = {},
 ) {
   const contexteNavigateur = await navigateur.newContext({
@@ -347,8 +351,8 @@ export async function ouvrir(
   await onglet.goto(`${ORIGINE}/`);
   for (const projet of projets) await onglet.evaluate((p) => window.ajouterProjet(p), projet);
   await onglet.evaluate(
-    ([pc, hl, ba, ej, me]) => Object.assign(window.etatCore, { parcours: pc, horsLigne: hl, barre: ba, etatJoueur: ej, medias: me }),
-    [parcours, horsLigne, barre, etatJoueur, medias],
+    ([pc, hl, ba, ej, me, la]) => Object.assign(window.etatCore, { parcours: pc, horsLigne: hl, barre: ba, etatJoueur: ej, medias: me, lectureAutomatique: la }),
+    [parcours, horsLigne, barre, etatJoueur, medias, lectureAutomatique],
   );
   await onglet.evaluate(([pg, pa]) => window.ouvrirPage(pg, pa), [page, parametre]);
   const cadre = onglet.frameLocator('iframe');
