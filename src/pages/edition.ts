@@ -1,5 +1,4 @@
 import { ErreurPegase, type Projet, type Publication } from '@pegase/extension-sdk';
-import { MEDIA_MAXIMUM, poidsLisible } from '../poids.js';
 import {
   bouton, boutonIcone, boutonSupprimer, champListe, champTexte, champZone, demarrer, el, expliquer, icone, noeuds, p, principal,
 } from '../commun.js';
@@ -197,7 +196,7 @@ type Nature = 'image' | 'audio' | 'video';
 const ACCEPTE: Record<Nature, string> = {
   image: 'image/png,image/jpeg,image/webp,image/gif',
   audio: 'audio/*,.m4a,.mp3,.wav,.webm,.ogg,.flac,.aac,.aif,.aiff',
-  video: 'video/mp4,video/webm',
+  video: 'video/mp4,video/webm,video/quicktime,.mp4,.m4v,.mov,.webm',
 };
 
 /** Aperçu d'un fichier déposé */
@@ -211,7 +210,10 @@ function apercuFichier(nature: Nature, id: string): HTMLElement {
   return zoneApercu;
 }
 
-/** Dépôt avec suivi de l'envoi ; son : Pégase propose d'abord de l'alléger (fenêtre de conversion commune, 1.64.0) */
+/**
+ * Dépôt avec suivi de l'envoi ; son ou vidéo : Pégase propose d'abord de l'alléger (fenêtre de conversion commune des
+ * sons, 1.64.0 ; fenêtre de compression des vidéos, 1.67.0)
+ */
 async function deposer(fichier: Blob, sortie: HTMLElement, alleger = false): Promise<string | null> {
   const barre = el('progress', { max: '100', value: '0' });
   sortie.replaceChildren(el('p', {}, alleger ? 'Conversion proposée par Pégase, puis envoi… ' : 'Envoi du fichier… ', barre));
@@ -228,7 +230,11 @@ async function deposer(fichier: Blob, sortie: HTMLElement, alleger = false): Pro
   }
 }
 
-/** Choix d'un fichier : aperçu du fichier déposé, Choisir / Remplacer, Retirer ; un son est proposé à l'allègement par Pégase */
+/**
+ * Choix d'un fichier : aperçu du fichier déposé, Choisir / Remplacer, Retirer ; un son ou une vidéo est proposé à
+ * l'allègement par Pégase : une vidéo de plus de 15 Mo n'est pas refusée ici, la fenêtre de Pégase l'allège (1.67.0 ;
+ * avant, le dépôt est refusé par Pégase avec son message)
+ */
 function choixFichier(nature: Nature, etiquette: string, valeur: string | null, changerFichier: (id: string | null) => void): HTMLElement {
   const sortie = el('div', { class: 'sortie-fichier' });
   const entree = el('input', { type: 'file', accept: ACCEPTE[nature], class: 'visuellement-cache', tabindex: '-1', 'aria-hidden': 'true' });
@@ -239,11 +245,7 @@ function choixFichier(nature: Nature, etiquette: string, valeur: string | null, 
     const fichier = entree.files?.[0];
     entree.value = '';
     if (!fichier) return;
-    if (nature === 'video' && fichier.size > MEDIA_MAXIMUM) {
-      sortie.replaceChildren(el('p', { class: 'alerte', texte: `Cette vidéo pèse ${poidsLisible(fichier.size)} : Pégase accepte ${poidsLisible(MEDIA_MAXIMUM)} au plus. Raccourcissez-la ou réduisez sa définition.` }));
-      return;
-    }
-    const id = await deposer(fichier, sortie, nature === 'audio');
+    const id = await deposer(fichier, sortie, nature !== 'image');
     if (!id) return;
     changerFichier(id);
     changer();
