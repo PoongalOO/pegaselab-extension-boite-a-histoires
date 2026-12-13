@@ -404,8 +404,9 @@ const ONGLET: Record<Onglet, () => Node[]> = {
 
   publication: () => {
     /**
-     * Histoire publiée : QR code « Télécharger dans PégaseLab » (Pégase 1.65.0, qr_telechargement) et page des QR codes
-     * à imprimer, ouverte dans un nouvel onglet par Pégase
+     * Histoire publiée : QR code « Télécharger dans PégaseLab » (Pégase 1.65.0, qr_telechargement), page des QR codes
+     * à imprimer et page d'écriture des tags NFC (Pégase 1.70.0, tags_nfc ; SDK 0.17.0), ouvertes dans un nouvel onglet
+     * par Pégase. Une carte NFC de l'histoire la lance en lecture automatique dans PégaseLab
      */
     const qrCodes = (publication: Publication): HTMLElement | null => {
       if (!publication.qr_telechargement && !publication.codes_qr) return null;
@@ -413,6 +414,10 @@ const ONGLET: Record<Onglet, () => Node[]> = {
         ? bouton('Imprimer ses QR codes', () => { p.ouvrirLien(publication.codes_qr!); }, 'secondaire', undefined, 'imprimer')
         : null;
       if (imprimer) imprimer.id = 'imprimer-qr-codes';
+      // tags_nfc : champ du SDK 0.17.0, lu ici aussi avec un SDK plus ancien
+      const tagsNfc = (publication as Publication & { tags_nfc?: string }).tags_nfc;
+      const tags = tagsNfc ? bouton('Écrire les tags NFC', () => { p.ouvrirLien(tagsNfc); }, 'secondaire', undefined, 'nfc') : null;
+      if (tags) tags.id = 'ecrire-tags-nfc';
       return el('div', { class: 'qr-codes' }, ...noeuds(
         publication.qr_telechargement ? el('figure', { class: 'qr-telechargement' },
           el('img', { src: publication.qr_telechargement, alt: `QR code de téléchargement de l'histoire ${publication.code} dans PégaseLab`, width: '190', height: '221' })) : null,
@@ -420,7 +425,8 @@ const ONGLET: Record<Onglet, () => Node[]> = {
           el('h2', { texte: 'Télécharger dans PégaseLab' }),
           el('p', { texte: 'Ce QR code, à afficher en classe ou à distribuer aux familles, télécharge l\'histoire dans l\'application PégaseLab (bouton +, « Scanner un QR code ») : elle se lit ensuite même sans réseau. Scanné par l\'appareil photo d\'un téléphone sans PégaseLab, il ouvre l\'histoire dans le lecteur web.' }),
           publication.qr_telechargement ? el('p', {}, el('a', { href: `${publication.qr_telechargement}?telecharger=1`, download: `pegaselab-${publication.code}.svg`, texte: 'Télécharger l\'image (SVG)' })) : null,
-          imprimer)));
+          imprimer ? el('div', { class: 'actions-qr-codes' }, imprimer, tags) : tags,
+          tags ? el('p', { class: 'aide', texte: 'Un tag NFC porte la même adresse que le QR code : approché d\'un téléphone Android avec PégaseLab, il ouvre l\'histoire et la lit toute seule, de page en page.' }) : null)));
     };
     const problemes = problemesPublication(h);
     const astuces = conseils(h);

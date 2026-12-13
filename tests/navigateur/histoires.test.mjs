@@ -133,6 +133,12 @@ test('éditeur : couverture, crédits, pages et blocs, aperçu non compté, publ
   await cadre.getByRole('button', { name: 'Imprimer ses QR codes' }).click();
   await onglet.waitForFunction(() => window.etatCore.liens.length === 1);
   assert.deepEqual(await onglet.evaluate(() => window.etatCore.liens), ['http://pegase.test/extensions/parcours/ext-essai123/codes']);
+  // page des tags NFC (Pégase 1.70.0), bouton sous « Imprimer ses QR codes »
+  const boites = await cadre.locator('#imprimer-qr-codes, #ecrire-tags-nfc').evaluateAll((b) => b.map((x) => x.getBoundingClientRect().top));
+  assert.ok(boites[1] > boites[0], 'bouton des tags NFC sous celui des QR codes');
+  await cadre.getByRole('button', { name: 'Écrire les tags NFC' }).click();
+  await onglet.waitForFunction(() => window.etatCore.liens.length === 2);
+  assert.equal(await onglet.evaluate(() => window.etatCore.liens[1]), 'http://pegase.test/extensions/parcours/ext-essai123/nfc');
   await cadre.getByRole('heading', { name: 'Intégration web' }).waitFor();
   await cadre.getByText('l\'histoire peut être intégrée dans un site').waitFor();
   assert.deepEqual(await accessibilite(onglet), [], 'Publication');

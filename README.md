@@ -32,8 +32,9 @@ droite), sans modes de validation ni QR codes : on passe de page en page.
   et « Suite » : toujours au même endroit, quelle que soit la page (titre, mise en page), désactivé sur une page sans
   narration. En **lecture enchaînée**, la page suivante s'ouvre à la fin de la narration.
 - **Lecture automatique** (depuis la version 0.7.0), quand l'hôte la demande (`contexte.lectureAutomatique`, SDK 0.16.0) :
-  dans **PégaseLab** sous Android, une carte NFC qui porte l'adresse de l'histoire (écrite depuis la page de ses QR
-  codes) l'ouvre directement. La lecture commence seule à la première page, sans couverture ni reprise, puis passe de
+  dans **PégaseLab** sous Android, un tag NFC qui porte l'adresse de l'histoire l'ouvre directement. Le tag s'écrit
+  depuis la page ouverte par le bouton **Écrire les tags NFC**, sous « Imprimer ses QR codes » dans la partie
+  Publication (Pégase 1.70.0) : dans Chrome sous Android, ou en copiant l'adresse pour un lecteur NFC USB. La lecture commence seule à la première page, sans couverture ni reprise, puis passe de
   page en page sans toucher l'écran, quels que soient les réglages de l'histoire :
   - page avec narration : la narration est lancée seule, la page suivante s'ouvre à sa fin ;
   - page sans narration (ou dont le son est illisible) : sa première vidéo est jouée jusqu'à la fin ; sans vidéo, la
@@ -109,7 +110,9 @@ avec une version plus ancienne de Pégase, elle est refusée par Pégase au dép
   pour reprendre la lecture ; avec Pégase 1.61.0, le lecteur utilise la barre d'actions de l'hôte ; avec Pégase 1.65.0,
   la partie Publication montre le QR code « Télécharger dans PégaseLab » (depuis la version 0.5.0) ; avec Pégase
   1.67.0, les vidéos de plus de 15 Mo sont allégées au dépôt (depuis la version 0.6.0) ; avec Pégase 1.69.0 et
-  PégaseLab 2.27.0 sous Android, une carte NFC lance la lecture automatique de l'histoire (depuis la version 0.7.0).
+  PégaseLab 2.27.0 sous Android, une carte NFC lance la lecture automatique de l'histoire (depuis la version 0.7.0) ;
+  avec Pégase 1.70.0, le bouton « Écrire les tags NFC » de la partie Publication ouvre la page d'écriture des tags
+  (depuis la version 0.8.0).
 - Permissions : `projets:lire`, `projets:creer`, `projets:modifier`, `projets:supprimer`, `fichiers:deposer`,
   `fichiers:medias`, `parcours:publier`, `stockage:prive` ; `resultats:lire` (facultative) pour les compteurs.
 
