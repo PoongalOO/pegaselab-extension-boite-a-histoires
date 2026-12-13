@@ -139,6 +139,8 @@ button.petit { padding: 4px 10px; font-size: 14px; }
 .qr-codes > div { flex: 1; min-width: 240px; }
 .qr-codes h2 { margin: 0 0 6px; font-size: 17px; }
 .qr-codes h2 + p { margin-top: 0; }
+/* « Écrire les tags NFC » sous « Imprimer ses QR codes » */
+.actions-qr-codes { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .retirer { margin: 24px auto 0; max-width: 860px; padding-top: 16px; border-top: 1px solid var(--bord); }
 .retirer h2 { margin: 0 0 8px; }
 .actions-retrait { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }

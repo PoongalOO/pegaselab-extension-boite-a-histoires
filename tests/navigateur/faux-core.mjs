@@ -125,6 +125,7 @@ function hote() {
         publie: maintenant(),
         adresse: 'http://pegase.test/extensions/joueur/ext-essai123',
         codes_qr: 'http://pegase.test/extensions/parcours/ext-essai123/codes',
+        tags_nfc: 'http://pegase.test/extensions/parcours/ext-essai123/nfc',
         qr_telechargement: `${location.origin}/lecteur/api/qrcode/ext-essai123`,
         vignette: vignette ?? null,
       };
