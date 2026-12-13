@@ -140,3 +140,16 @@ test('résultats anonymes : lecture envoyée par le joueur, compteurs de l\'aute
   assert.deepEqual(c.arretPrincipal, { page: 2, lectures: 2 });
   assert.equal(r.compter([], 3).arretPrincipal, null);
 });
+
+test('lecture automatique : durée d\'une page sans narration selon son texte, entre 8 et 30 s', () => {
+  const page = (blocs, titre = '') => ({ ...m.nouvellePage(), titre, blocs });
+  assert.equal(m.dureeAutomatique(page([])), 8000);
+  // 12 mots (titre, texte, légende) : 4 s de lecture en plus ; la ponctuation seule ne compte pas
+  const p = page([
+    { ...m.nouveauBloc('texte'), texte: 'Le loup monte sur la colline — et regarde ;' },
+    { ...m.nouveauBloc('image'), legende: 'Un loup' },
+  ], 'La colline');
+  assert.equal(m.dureeAutomatique(p), 8000 + 4000);
+  const long = page([{ ...m.nouveauBloc('texte'), texte: 'mot '.repeat(500) }]);
+  assert.equal(m.dureeAutomatique(long), 30000);
+});

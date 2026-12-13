@@ -383,3 +383,19 @@ export function paragraphes(t: string): Segment[][] {
     return segments;
   });
 }
+
+/** Lecture automatique (carte NFC dans PégaseLab) : durée d'une page sans narration, en millisecondes */
+export const AUTO_MINIMUM = 8000;
+export const AUTO_MAXIMUM = 30000;
+/** mots lus par seconde, pour le temps de lecture du texte d'une page */
+export const MOTS_PAR_SECONDE = 3;
+
+/**
+ * Durée d'affichage d'une page sans narration en lecture automatique : 8 s, plus le temps de lire son texte (titre,
+ * blocs de texte, légendes, environ 3 mots par seconde), 30 s au plus
+ */
+export function dureeAutomatique(pg: Page): number {
+  const textes = [pg.titre, ...pg.blocs.map((b) => (b.type === 'texte' ? b.texte : b.type === 'image' ? b.legende : ''))];
+  const mots = textes.join(' ').split(/\s+/).filter((mot) => /[\p{L}\p{N}]/u.test(mot)).length;
+  return Math.min(AUTO_MAXIMUM, Math.round(AUTO_MINIMUM + (mots / MOTS_PAR_SECONDE) * 1000));
+}

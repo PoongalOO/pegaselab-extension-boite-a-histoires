@@ -1,7 +1,7 @@
 import type { BarreJoueur } from '@pegase/extension-sdk';
 import { el, icone, noeuds } from './dom.js';
 import {
-  lignesCredits, paragraphes, POLICES, THEMES, titrePage, transitionDe, type Bloc, type Histoire, type Page,
+  dureeAutomatique, lignesCredits, paragraphes, POLICES, THEMES, titrePage, transitionDe, type Bloc, type Histoire, type Page,
 } from './modele.js';
 import { lecture, type Lecture } from './resultats.js';
 import { classeEffet, deverrouillerAudio, DUREE_EFFET, jouerSon } from './transitions.js';
@@ -12,6 +12,11 @@ import { classeEffet, deverrouillerAudio, DUREE_EFFET, jouerSon } from './transi
  * transition, puis narration de la page (automatique ou au bouton « Écouter » de la barre du bas, toujours au même
  * endroit), et page suivante à la fin de la narration en lecture enchaînée. Barre de progression du son ou de la vidéo
  * en cours en haut du livre. Utilisé par le joueur (lecteur de Pégase, PégaseLab) et par l'aperçu de l'éditeur.
+ *
+ * Lecture automatique (histoire lancée par une carte NFC dans PégaseLab, contexte.lectureAutomatique) : la lecture
+ * commence seule à la première page, la narration est lancée seule et la page suivante s'ouvre à sa fin, quels que soient
+ * les réglages de l'histoire ; une page sans narration (ou dont le son est illisible) joue sa première vidéo jusqu'à la
+ * fin, ou reste affichée le temps de lire son texte (dureeAutomatique) ; la lecture s'arrête sur la page de fin.
  *
  * Positions : 0 la couverture, 1 à N les pages, N + 1 la fin.
  */
@@ -30,6 +35,8 @@ export interface OptionsLivre {
   memoire?: { lire(): Promise<number | null>; ecrire(position: number): void } | null;
   /** position d'ouverture (aperçu d'une page dans l'éditeur) */
   depart?: number;
+  /** lecture automatique : début à la première page, pages enchaînées (carte NFC dans PégaseLab) */
+  automatique?: boolean;
 }
 
 export interface Livre {
@@ -73,6 +80,9 @@ function transcription(t: string, libelle = 'Transcription'): HTMLElement | null
 export function afficherLivre(zone: HTMLElement, h: Histoire, options: OptionsLivre): Livre {
   const total = h.pages.length;
   const fin = total + 1;
+  const automatique = options.automatique === true;
+  const enchainee = h.lecture.enchainee || automatique;
+  const narrationAuto = h.lecture.narrationAuto || automatique;
   let position = -1;
   let arrete = false;
   let sommaireOuvert = false;
@@ -255,24 +265,67 @@ export function afficherLivre(zone: HTMLElement, h: Histoire, options: OptionsLi
       lecteur.replaceWith(message);
       courante.illisible = true;
       maj();
-      // lecture enchaînée : la page reste ouverte, le lecteur continue avec Suite
+      // lecture enchaînée : la page reste ouverte, le lecteur continue avec Suite ; lecture automatique : page minutée
       narrationEnAttente.lancer = null;
+      if (automatique) minuterSuite(pg, moi);
     });
     lecteur.addEventListener('play', maj);
     lecteur.addEventListener('pause', maj);
     lecteur.addEventListener('ended', () => {
       maj();
-      if (h.lecture.enchainee && moi === jeton && position <= total) aller(position + 1);
+      if (enchainee && moi === jeton && position <= total) aller(position + 1);
     });
     adresse(id).then((src) => {
-      if (!src || moi !== jeton) return;
+      if (moi !== jeton) return;
+      if (!src) {
+        if (automatique) minuterSuite(pg, moi);
+        return;
+      }
       lecteur.src = src;
-      if (h.lecture.narrationAuto) narrationEnAttente.lancer = () => { lecteur.play().catch(() => undefined); };
+      if (narrationAuto) {
+        narrationEnAttente.lancer = () => {
+          lecteur.play().catch(() => { if (automatique) minuterSuite(pg, moi); });
+        };
+      }
       if (narrationEnAttente.prete) narrationEnAttente.lancer?.();
     });
     const texteLu = transcription(pg.narration.transcription, 'Texte lu');
     return texteLu ? [lecteur, el('div', { class: 'narration' }, texteLu)] : [lecteur];
   }
+  /**
+   * Lecture automatique d'une page sans narration lisible : sa première vidéo jouée jusqu'à la fin, sinon le temps de
+   * lire la page. La suite d'une page quittée (jeton changé) ne fait rien.
+   */
+  function suiteAutomatique(pg: Page, moi: number, ecran: HTMLElement): void {
+    if (!automatique || moi !== jeton || position < 1 || position > total) return;
+    if (pg.narration.fichier) return; // narration : page suivante à sa fin (ou minutée si elle est illisible)
+    const blocVideo = ecran.querySelector('.bloc-video');
+    if (!blocVideo) {
+      minuterSuite(pg, moi);
+      return;
+    }
+    // vidéo affichée quand son adresse est reçue : attendue un instant, puis jouée
+    const essayer = (restants: number) => {
+      if (moi !== jeton) return;
+      const video = blocVideo.querySelector('video');
+      if (!video) {
+        if (restants > 0 && blocVideo.querySelector('.media-attente')) setTimeout(() => essayer(restants - 1), 200);
+        else minuterSuite(pg, moi);
+        return;
+      }
+      video.addEventListener('ended', () => { if (moi === jeton) aller(position + 1); }, { once: true });
+      video.addEventListener('error', () => minuterSuite(pg, moi), { once: true });
+      video.play().catch(() => minuterSuite(pg, moi));
+    };
+    essayer(50);
+  }
+  let minuterie: ReturnType<typeof setTimeout> | undefined;
+  function minuterSuite(pg: Page, moi: number): void {
+    if (!automatique || moi !== jeton) return;
+    clearTimeout(minuterie);
+    minuterie = setTimeout(() => { if (moi === jeton && position <= total) aller(position + 1); }, dureeAutomatique(pg));
+  }
+
   /** narration à lancer une fois la transition jouée */
   const narrationEnAttente: { lancer: (() => void) | null; prete: boolean } = { lancer: null, prete: false };
   const lancerNarration = () => narrationEnAttente.lancer?.();
@@ -280,7 +333,8 @@ export function afficherLivre(zone: HTMLElement, h: Histoire, options: OptionsLi
   function ecranCouverture(): HTMLElement {
     const credits = lignesCredits(h);
     const memoire = el('div', { class: 'reprise' });
-    options.memoire?.lire().then((page) => {
+    // lecture automatique : pas de reprise proposée (elle commence à la première page)
+    if (!automatique) options.memoire?.lire().then((page) => {
       if (page && page >= 1 && page <= total && position === 0) {
         memoire.replaceChildren(el('button', { type: 'button', class: 'secondaire' }, `Reprendre à la page ${page}`));
         memoire.querySelector('button')!.addEventListener('click', () => { deverrouillerAudio(); aller(page); });
@@ -340,6 +394,7 @@ export function afficherLivre(zone: HTMLElement, h: Histoire, options: OptionsLi
     const premier = position < 0;
     arreterMedias();
     fermerSommaire();
+    clearTimeout(minuterie);
     const moi = ++jeton;
     position = cible;
     narrationEnAttente.lancer = null;
@@ -376,6 +431,7 @@ export function afficherLivre(zone: HTMLElement, h: Histoire, options: OptionsLi
     narrationEnAttente.prete = true;
     // la narration a pu être prête pendant la transition (adresse reçue entre-temps)
     lancerNarration();
+    if (pageCible) suiteAutomatique(pageCible, moi, ecran);
   }
 
   function majNavigation(): void {
@@ -448,12 +504,14 @@ export function afficherLivre(zone: HTMLElement, h: Histoire, options: OptionsLi
   });
   scene.addEventListener('pointercancel', () => { depart = null; });
 
-  aller(Math.max(0, Math.min(fin, options.depart ?? 0)));
+  if (automatique) deverrouillerAudio();
+  aller(Math.max(0, Math.min(fin, options.depart ?? (automatique && total ? 1 : 0))));
 
   return {
     aller,
     position: () => position,
     arreter: () => {
+      clearTimeout(minuterie);
       arreterMedias();
       arrete = true;
       jeton++;
