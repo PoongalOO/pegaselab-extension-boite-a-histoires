@@ -1,4 +1,4 @@
-import { ErreurPegase, type Projet, type Publication } from '@pegase/extension-sdk';
+import { ErreurPegase, type Projet, type Publication, type Resultat, type StatistiquesParcours } from '@pegase/extension-sdk';
 import {
   bouton, boutonIcone, boutonSupprimer, champListe, champTexte, champZone, demarrer, el, expliquer, icone, noeuds, p, principal,
 } from '../commun.js';
@@ -8,7 +8,7 @@ import {
   conseils, fichiersCites, LIMITES, MISES, nouveauBloc, nouvellePage, normaliser, problemesPublication, SONS, TAILLES, THEMES, titrePage,
   VISUELS, type Bloc, type Histoire, type Page, type Transition, type TypeBloc,
 } from '../modele.js';
-import { compter } from '../resultats.js';
+import { compter, moisLisible } from '../resultats.js';
 import { chargerRattaches, vueMediatheque } from './mediatheque.js';
 import { deverrouillerAudio, jouerSon } from '../transitions.js';
 
@@ -414,8 +414,7 @@ const ONGLET: Record<Onglet, () => Node[]> = {
         ? bouton('Imprimer ses QR codes', () => { p.ouvrirLien(publication.codes_qr!); }, 'secondaire', undefined, 'imprimer')
         : null;
       if (imprimer) imprimer.id = 'imprimer-qr-codes';
-      // tags_nfc : champ du SDK 0.17.0, lu ici aussi avec un SDK plus ancien
-      const tagsNfc = (publication as Publication & { tags_nfc?: string }).tags_nfc;
+      const tagsNfc = publication.tags_nfc;
       const tags = tagsNfc ? bouton('Écrire les tags NFC', () => { p.ouvrirLien(tagsNfc); }, 'secondaire', undefined, 'nfc') : null;
       if (tags) tags.id = 'ecrire-tags-nfc';
       return el('div', { class: 'qr-codes' }, ...noeuds(
@@ -502,39 +501,77 @@ function sonsWebm(): HTMLElement {
   return zoneAvertissement;
 }
 
+const nombre = (n: number) => n.toLocaleString('fr-FR');
+const tuile = (valeur: string, libelle: string) => el('div', { class: 'tuile' }, el('strong', { texte: valeur }), el('span', { texte: libelle }));
+
+/**
+ * Fréquentation de l'histoire publiée (Pégase 1.71.0, projets.statistiques) : téléchargements dans PégaseLab, lancements
+ * et lectures lancées depuis d'autres sites, au total puis par mois (du plus récent au plus ancien). Avec un Pégase plus
+ * ancien (méthode inconnue : erreur invalide), la partie l'explique.
+ */
+function frequentation(lue: PromiseSettledResult<StatistiquesParcours>): HTMLElement {
+  const bloc = el('div', { class: 'frequentation' }, el('h2', { texte: 'Fréquentation' }));
+  if (lue.status === 'rejected') {
+    bloc.append(el('p', { class: 'discret', texte: lue.reason instanceof ErreurPegase && lue.reason.code === 'invalide'
+      ? 'Les téléchargements et les lancements s’affichent avec Pégase 1.71.0 ou plus récent.'
+      : expliquer(lue.reason) }));
+    return bloc;
+  }
+  const f = lue.value;
+  if (f.mois.length === 0) {
+    bloc.append(el('p', { class: 'discret', texte: 'Personne n’a encore téléchargé ni lancé cette histoire.' }));
+    return bloc;
+  }
+  bloc.append(
+    el('div', { class: 'tuiles' },
+      tuile(nombre(f.telechargements), 'Téléchargements dans PégaseLab'),
+      tuile(nombre(f.lancements), 'Lancements'),
+      tuile(nombre(f.integrations), 'Parties depuis d’autres sites')),
+    el('p', { class: 'discret', texte: 'Un lancement est compté à chaque ouverture de l’histoire dans le lecteur de Pégase ou dans PégaseLab ; les parties depuis d’autres sites sont celles des sites qui l’intègrent (SPIP, WordPress, Moodle).' }),
+    el('table', { class: 'table-frequentation' },
+      el('caption', { texte: 'Fréquentation par mois' }),
+      el('thead', {}, el('tr', {}, ...['Mois', 'Téléchargements', 'Lancements', 'Depuis d’autres sites'].map((t) => el('th', { scope: 'col', texte: t })))),
+      el('tbody', {}, ...[...f.mois].reverse().map((m) => el('tr', {},
+        el('th', { scope: 'row', texte: moisLisible(m.mois) }),
+        el('td', { texte: nombre(m.telechargements) }), el('td', { texte: nombre(m.lancements) }), el('td', { texte: nombre(m.integrations) }))))));
+  return bloc;
+}
+
+/** Fréquentation puis compteurs des lectures, lus ensemble et affichés chacun même si l'autre échoue */
 async function chargerResultats(sortie: HTMLElement): Promise<void> {
   if (!projet.publication) {
     sortie.replaceChildren(el('p', { class: 'information', texte: 'Publiez l\'histoire : les compteurs apparaîtront ici dès les premières lectures.' }));
     return;
   }
-  if (!await p.permissions.possede('resultats:lire').catch(() => false)) {
-    sortie.replaceChildren(el('p', { class: 'information', texte: 'L\'administrateur de Pégase n\'a pas accordé à l\'extension la lecture des résultats.' }));
-    return;
-  }
-  try {
-    const liste = await p.resultats.lister(projet.id);
-    const c = compter(liste, h.pages.length);
-    const tuile = (valeur: string, libelle: string) => el('div', { class: 'tuile' }, el('strong', { texte: valeur }), el('span', { texte: libelle }));
-    const max = Math.max(1, ...c.arrets);
-    sortie.replaceChildren(...noeuds(
-      el('div', { class: 'tuiles' },
-        tuile(String(c.commencees), 'lectures commencées'),
-        tuile(String(c.terminees), 'histoires lues jusqu\'au bout'),
-        tuile(c.commencees ? `${Math.round((c.terminees / c.commencees) * 100)} %` : '—', 'de lectures terminées'),
-        tuile(c.arretPrincipal ? (c.arretPrincipal.page === 0 ? 'Couverture' : `Page ${c.arretPrincipal.page}`) : '—', 'arrêt le plus fréquent')),
-      c.commencees > c.terminees ? el('div', { class: 'arrets' },
-        el('h2', { texte: 'Où les lecteurs s\'arrêtent' }),
-        el('table', { class: 'table-arrets' },
-          el('thead', {}, el('tr', {}, el('th', { scope: 'col', texte: 'Page' }), el('th', { scope: 'col', texte: 'Lectures arrêtées' }))),
-          el('tbody', {}, ...c.arrets.map((n, rang) => {
-            const barre = el('span', { class: 'barre' });
-            barre.style.setProperty('--part', `${Math.round((n / max) * 100)}%`);
-            return n ? el('tr', {}, el('th', { scope: 'row', texte: rang === 0 ? 'Couverture' : `${rang}. ${titrePage(h.pages[rang - 1], rang - 1, 40)}` }), el('td', {}, barre, String(n))) : null;
-          })))) : null,
-      el('p', { class: 'discret', texte: 'Une lecture compte pour une ouverture de l\'histoire dans le lecteur. Les lectures hors ligne sont comptées au retour du réseau.' })));
-  } catch (erreur) {
-    sortie.replaceChildren(el('p', { class: 'alerte', texte: expliquer(erreur) }));
-  }
+  const [lueFrequentation, lecture] = await Promise.allSettled([
+    p.projets.statistiques(projet.id),
+    (async () => await p.permissions.possede('resultats:lire').catch(() => false) ? p.resultats.lister(projet.id) : null)(),
+  ]);
+  sortie.replaceChildren(frequentation(lueFrequentation), el('div', { class: 'lectures' }, el('h2', { texte: 'Lectures' }), ...lectures(lecture)));
+}
+
+/** Compteurs anonymes des lectures ; null : permission resultats:lire non accordée */
+function lectures(lue: PromiseSettledResult<Resultat[] | null>): Node[] {
+  if (lue.status === 'rejected') return [el('p', { class: 'alerte', texte: expliquer(lue.reason) })];
+  if (!lue.value) return [el('p', { class: 'information', texte: 'L\'administrateur de Pégase n\'a pas accordé à l\'extension la lecture des résultats.' })];
+  const c = compter(lue.value, h.pages.length);
+  const max = Math.max(1, ...c.arrets);
+  return noeuds(
+    el('div', { class: 'tuiles' },
+      tuile(String(c.commencees), 'lectures commencées'),
+      tuile(String(c.terminees), 'histoires lues jusqu\'au bout'),
+      tuile(c.commencees ? `${Math.round((c.terminees / c.commencees) * 100)} %` : '—', 'de lectures terminées'),
+      tuile(c.arretPrincipal ? (c.arretPrincipal.page === 0 ? 'Couverture' : `Page ${c.arretPrincipal.page}`) : '—', 'arrêt le plus fréquent')),
+    c.commencees > c.terminees ? el('div', { class: 'arrets' },
+      el('h3', { texte: 'Où les lecteurs s\'arrêtent' }),
+      el('table', { class: 'table-arrets' },
+        el('thead', {}, el('tr', {}, el('th', { scope: 'col', texte: 'Page' }), el('th', { scope: 'col', texte: 'Lectures arrêtées' }))),
+        el('tbody', {}, ...c.arrets.map((n, rang) => {
+          const barre = el('span', { class: 'barre' });
+          barre.style.setProperty('--part', `${Math.round((n / max) * 100)}%`);
+          return n ? el('tr', {}, el('th', { scope: 'row', texte: rang === 0 ? 'Couverture' : `${rang}. ${titrePage(h.pages[rang - 1], rang - 1, 40)}` }), el('td', {}, barre, String(n))) : null;
+        })))) : null,
+    el('p', { class: 'discret', texte: 'Une lecture compte pour une ouverture de l\'histoire dans le lecteur. Les lectures hors ligne sont comptées au retour du réseau.' }));
 }
 
 async function publierHistoire(sortie?: HTMLElement): Promise<void> {

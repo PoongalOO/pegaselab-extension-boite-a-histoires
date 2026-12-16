@@ -52,6 +52,8 @@ function hote() {
     acces: null,
     permissionResultats: true,
     resultatsAuteur: [],
+    // fréquentation de l'histoire publiée (Pégase 1.71.0) ; null : méthode inconnue d'un Pégase plus ancien
+    frequentation: { telechargements: 0, lancements: 0, integrations: 0, mois: [] },
     // état du joueur gardé sur l'appareil (Pégase 1.60.0)
     etatJoueur: null,
     // médias connus (identifiant → adresse data:), en plus des fichiers déposés
@@ -158,6 +160,7 @@ function hote() {
       Object.assign(projet.publication, { retrait: 'desinstalle', retire: maintenant() });
       return projet.publication;
     },
+    'projets.statistiques': () => etat.frequentation ?? erreur('invalide', 'Méthode inconnue.'),
     'resultats.lister': () =>
       etat.permissionResultats
         ? { resultats: etat.resultatsAuteur }

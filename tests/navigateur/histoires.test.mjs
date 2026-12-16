@@ -419,21 +419,66 @@ test('médiathèque : poids, espace du compte, usages, son allégé et remplacé
   assert.deepEqual(erreurs, []);
 });
 
-test('résultats : compteurs anonymes de l\'auteur, permission refusée', async () => {
+test('résultats : fréquentation par mois, compteurs anonymes de l\'auteur, permission refusée, Pégase ancien', async () => {
   const contenu = histoire();
   const publie = { ...projet(contenu), publication: { code: 'ext-essai123', version: 1, publie: '2026-12-01T10:00:00Z' } };
   const r = (page, termine = false) => ({ pseudo: null, score: page, termine, details: { page, total: 3, vues: page }, date: '2026-12-02T10:00:00Z' });
   const { onglet, cadre, erreurs } = await ouvrir(navigateur, { page: 'edition', parametre: 'p1', projets: [publie] });
   await onglet.evaluate((liste) => { window.etatCore.resultatsAuteur = liste; }, [r(4, true), r(4, true), r(2), r(2), r(0)]);
+  await onglet.evaluate(() => {
+    window.etatCore.frequentation = {
+      telechargements: 4, lancements: 1250, integrations: 3,
+      mois: [
+        { mois: '2026-10', telechargements: 1, lancements: 50, integrations: 0 },
+        { mois: '2026-11', telechargements: 0, lancements: 0, integrations: 0 },
+        { mois: '2026-12', telechargements: 3, lancements: 1200, integrations: 3 },
+      ],
+    };
+  });
+  const ouvrirResultats = async () => {
+    await cadre.getByRole('button', { name: 'Couverture', exact: true }).click();
+    await cadre.getByRole('button', { name: 'Résultats', exact: true }).click();
+  };
   await cadre.getByRole('button', { name: 'Résultats', exact: true }).click();
   await cadre.locator('.tuile', { hasText: 'lectures commencées' }).getByText('5', { exact: true }).waitFor();
-  assert.deepEqual(await cadre.locator('.tuile strong').allTextContents(), ['5', '2', '40 %', 'Page 2']);
+  const espaces = (t) => t.replace(/\s/g, ' ');
+  assert.deepEqual((await cadre.locator('.tuile').allTextContents()).map(espaces), [
+    '4Téléchargements dans PégaseLab', '1 250Lancements', '3Parties depuis d’autres sites',
+    '5lectures commencées', '2histoires lues jusqu\'au bout', '40 %de lectures terminées', 'Page 2arrêt le plus fréquent',
+  ]);
+  assert.deepEqual(await cadre.getByRole('heading', { level: 2 }).allTextContents(), ['Fréquentation', 'Lectures']);
+  const mois = await cadre.getByRole('table', { name: 'Fréquentation par mois' }).locator('tbody tr').allTextContents();
+  assert.deepEqual(mois.map(espaces), ['décembre 202631 2003', 'novembre 2026000', 'octobre 20261500']);
   assert.deepEqual(await cadre.locator('.table-arrets tbody th').allTextContents(), ['Couverture', '2. Les oiseaux']);
   assert.deepEqual(await accessibilite(onglet), [], 'Résultats');
+
+  // sans la permission resultats:lire, la fréquentation reste affichée
   await onglet.evaluate(() => { window.etatCore.permissionResultats = false; });
-  await cadre.getByRole('button', { name: 'Couverture', exact: true }).click();
-  await cadre.getByRole('button', { name: 'Résultats', exact: true }).click();
+  await ouvrirResultats();
   await cadre.getByText('n\'a pas accordé à l\'extension la lecture des résultats').waitFor();
+  await cadre.getByRole('table', { name: 'Fréquentation par mois' }).waitFor();
+  assert.deepEqual(await accessibilite(onglet), [], 'Résultats sans permission');
+
+  // Pégase plus ancien que 1.71.0 : fréquentation expliquée, compteurs affichés
+  await onglet.evaluate(() => { window.etatCore.permissionResultats = true; window.etatCore.frequentation = null; });
+  await ouvrirResultats();
+  await cadre.getByText('Les téléchargements et les lancements s’affichent avec Pégase 1.71.0 ou plus récent.').waitFor();
+  await cadre.locator('.tuile', { hasText: 'lectures commencées' }).getByText('5', { exact: true }).waitFor();
+  assert.equal(await cadre.getByRole('table', { name: 'Fréquentation par mois' }).count(), 0);
+
+  // histoire jamais téléchargée ni lancée
+  await onglet.evaluate(() => { window.etatCore.frequentation = { telechargements: 0, lancements: 0, integrations: 0, mois: [] }; });
+  await ouvrirResultats();
+  await cadre.getByText('Personne n’a encore téléchargé ni lancé cette histoire.').waitFor();
+  assert.deepEqual(await accessibilite(onglet), [], 'Résultats sans fréquentation');
+  assert.deepEqual(erreurs, []);
+});
+
+test('résultats : histoire non publiée, sans fréquentation', async () => {
+  const { cadre, erreurs } = await ouvrir(navigateur, { page: 'edition', parametre: 'p1', projets: [projet(histoire())] });
+  await cadre.getByRole('button', { name: 'Résultats', exact: true }).click();
+  await cadre.getByText('Publiez l\'histoire : les compteurs apparaîtront ici').waitFor();
+  assert.equal(await cadre.getByRole('heading', { name: 'Fréquentation' }).count(), 0);
   assert.deepEqual(erreurs, []);
 });
 

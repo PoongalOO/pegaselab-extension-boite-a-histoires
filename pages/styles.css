@@ -266,6 +266,13 @@ html.mode-ecran .menu-creation { overflow-x: hidden; overflow-y: auto; }
 .table-arrets th, .table-arrets td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--bord); }
 .table-arrets td { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .table-arrets .barre { display: inline-block; height: 10px; width: var(--part); min-width: 4px; max-width: 70%; background: var(--accent); border-radius: 3px; }
+.frequentation, .lectures { max-width: 860px; margin: 0 auto 16px; }
+.frequentation h2 { margin-top: 0; }
+.table-frequentation { width: 100%; border-collapse: collapse; margin-top: 12px; }
+.table-frequentation caption { text-align: left; font-weight: 600; padding: 0 8px 6px; }
+.table-frequentation th, .table-frequentation td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--bord); }
+.table-frequentation td { text-align: right; font-variant-numeric: tabular-nums; }
+.table-frequentation thead th:not(:first-child) { text-align: right; }
 
 @media (max-width: 899px) {
   .champ.case { grid-template-columns: auto minmax(0, 1fr); }

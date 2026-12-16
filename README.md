@@ -97,10 +97,13 @@ avec une version plus ancienne de Pégase, elle est refusée par Pégase au dép
   PégaseLab. Une fois l'histoire publiée, la page montre le QR code « Télécharger dans PégaseLab » (Pégase 1.65.0),
   avec son image SVG à télécharger, et le bouton « Imprimer ses QR codes ». On peut aussi intégrer l'histoire dans un
   site (SPIP, WordPress, Moodle, iframe), la dépublier ou la désinstaller des mobiles.
-- **Résultats** : compteurs anonymes, sans nom ni pseudo :
-  - lectures commencées ;
-  - histoires lues jusqu'au bout ;
-  - page où les lecteurs s'arrêtent le plus souvent.
+- **Résultats** :
+  - **Fréquentation** de l'histoire publiée (depuis la version 0.9.0, Pégase 1.71.0, `projets.statistiques`, SDK
+    0.18.0) : téléchargements dans PégaseLab, lancements et parties depuis d'autres sites (SPIP, WordPress, Moodle), au
+    total puis par mois, du plus récent au plus ancien. Elle est lue à part des compteurs et s'affiche aussi sans la
+    permission `resultats:lire` ; avec un Pégase plus ancien, la partie l'explique et montre les compteurs.
+  - Compteurs anonymes des lectures, sans nom ni pseudo : lectures commencées, histoires lues jusqu'au bout, page où
+    les lecteurs s'arrêtent le plus souvent.
 
   L'aperçu de l'éditeur n'est pas compté.
 
@@ -112,7 +115,8 @@ avec une version plus ancienne de Pégase, elle est refusée par Pégase au dép
   1.67.0, les vidéos de plus de 15 Mo sont allégées au dépôt (depuis la version 0.6.0) ; avec Pégase 1.69.0 et
   PégaseLab 2.27.0 sous Android, une carte NFC lance la lecture automatique de l'histoire (depuis la version 0.7.0) ;
   avec Pégase 1.70.0, le bouton « Écrire les tags NFC » de la partie Publication ouvre la page d'écriture des tags
-  (depuis la version 0.8.0).
+  (depuis la version 0.8.0) ; avec Pégase 1.71.0, la partie Résultats montre la fréquentation de l'histoire publiée
+  (depuis la version 0.9.0).
 - Permissions : `projets:lire`, `projets:creer`, `projets:modifier`, `projets:supprimer`, `fichiers:deposer`,
   `fichiers:medias`, `parcours:publier`, `stockage:prive` ; `resultats:lire` (facultative) pour les compteurs.
 
