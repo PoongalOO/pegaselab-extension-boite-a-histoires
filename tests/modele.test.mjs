@@ -141,6 +141,13 @@ test('résultats anonymes : lecture envoyée par le joueur, compteurs de l\'aute
   assert.equal(r.compter([], 3).arretPrincipal, null);
 });
 
+test('fréquentation : mois lisibles', () => {
+  assert.equal(r.moisLisible('2026-12'), 'décembre 2026');
+  assert.equal(r.moisLisible('2027-02'), 'février 2027');
+  assert.equal(r.moisLisible('2026-13'), '2026-13');
+  assert.equal(r.moisLisible('bientôt'), 'bientôt');
+});
+
 test('lecture automatique : durée d\'une page sans narration selon son texte, entre 8 et 30 s', () => {
   const page = (blocs, titre = '') => ({ ...m.nouvellePage(), titre, blocs });
   assert.equal(m.dureeAutomatique(page([])), 8000);

@@ -1,4 +1,4 @@
-import { ErreurPegase, pegase, type Contexte } from '@pegase/extension-sdk';
+import { ErreurPegase, pegase } from '@pegase/extension-sdk';
 import { el } from '../dom.js';
 import { afficherLivre } from '../livre.js';
 import { normaliser } from '../modele.js';
@@ -20,8 +20,7 @@ const ATTENTE_DEBIT = 1000;
 const p = pegase();
 const main = document.querySelector('main')!;
 try {
-  // lectureAutomatique : champ du SDK 0.16.0, lu ici aussi avec un SDK plus ancien
-  const contexte: Contexte & { lectureAutomatique?: boolean } = await p.demarrer();
+  const contexte = await p.demarrer();
   p.ajusterHauteur(main);
   const parcours = await p.parcours.lire();
   const histoire = normaliser(parcours.contenu);

@@ -1,7 +1,8 @@
 /**
  * Résultats anonymes des lectures : un résultat par lecture (session du joueur), sans pseudo. Le joueur envoie le
  * rang de la page ouverte en dernier, le nombre de pages vues et si la fin a été atteinte ; l'auteur voit des
- * compteurs : lectures commencées, lues jusqu'au bout, page où les lecteurs s'arrêtent le plus. Module pur.
+ * compteurs : lectures commencées, lues jusqu'au bout, page où les lecteurs s'arrêtent le plus. Mois lisibles de la
+ * fréquentation de l'histoire publiée (Pégase 1.71.0, projets.statistiques). Module pur.
  */
 
 /** Résultat envoyé par le joueur (resultats.enregistrer) */
@@ -43,4 +44,13 @@ export function compter(resultats: ReadonlyArray<{ termine?: boolean; details?: 
     if (n > 0 && (!arretPrincipal || n > arretPrincipal.lectures)) arretPrincipal = { page, lectures: n };
   });
   return { commencees: resultats.length, terminees, arrets, arretPrincipal };
+}
+
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+/** Mois lisible de la fréquentation (projets.statistiques) : « 2026-12 » donne « décembre 2026 » ; texte reçu tel quel s'il n'est pas au format AAAA-MM */
+export function moisLisible(mois: string): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(mois);
+  const rang = m ? Number(m[2]) - 1 : -1;
+  return m && rang >= 0 && rang < 12 ? `${MOIS[rang]} ${m[1]}` : mois;
 }
